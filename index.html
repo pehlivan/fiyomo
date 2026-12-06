@@ -1,0 +1,1899 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FIYOMO — Istanbul Pilot Beta · Discover your movie date</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --midnight: #1A1A2E;
+    --coral: #FF5C5C;
+    --popcorn: #FFC66D;
+    --cream: #FFF6EE;
+    --ink: #211b27;
+    --muted: #817985;
+    --line: #eee5df;
+    --white: #fff;
+    --shadow: 0 18px 50px rgba(26, 26, 46, .09);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(ellipse at 8% 0%, #ffe7dc 0, transparent 32%),
+                radial-gradient(ellipse at 95% 10%, #fff0cf 0, transparent 28%),
+                #fffaf7;
+    color: var(--ink);
+    font-family: 'Poppins', sans-serif;
+  }
+  button, input, select { font: inherit; }
+  button { cursor: pointer; }
+  .app { min-height: 100vh; }
+
+  /* Sticky Topbar */
+  .topbar {
+    height: 76px;
+    background: rgba(255, 250, 247, .92);
+    border-bottom: 1px solid #f3e5df;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 5.2%;
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    backdrop-filter: blur(16px);
+  }
+  .brand-wrap { display: flex; align-items: center; gap: 14px; }
+  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--midnight); }
+  .brand svg { width: 42px; height: 42px; flex-shrink: 0; }
+  .brand strong { font-size: 25px; font-weight: 800; letter-spacing: -1.3px; display: block; line-height: 1; }
+  .brand small { display: block; font-size: 9px; letter-spacing: 1.5px; color: #8e7d79; margin-top: 3px; font-weight: 600; }
+  .pilot-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #fff0eb;
+    border: 1px solid #ffd8cc;
+    color: var(--coral);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 6px 11px;
+    border-radius: 999px;
+    letter-spacing: .4px;
+  }
+  .pilot-pill i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--coral);
+    display: inline-block;
+    box-shadow: 0 0 0 4px #ff5c5c26;
+  }
+  .nav { display: flex; align-items: center; gap: 26px; }
+  .nav a { font-size: 13px; text-decoration: none; color: #69616a; font-weight: 500; transition: .15s; }
+  .nav a:hover, .nav a.active { color: var(--coral); font-weight: 700; }
+  .right { display: flex; align-items: center; gap: 12px; }
+  .location {
+    border: 1px solid var(--line);
+    background: white;
+    padding: 9px 13px;
+    border-radius: 30px;
+    font-size: 12px;
+    color: #625a63;
+    font-weight: 500;
+  }
+  .avatar {
+    width: 37px;
+    height: 37px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #FF5C5C, #1A1A2E);
+    display: grid;
+    place-items: center;
+    color: white;
+    font-weight: 700;
+    font-size: 12px;
+    border: 0;
+  }
+
+  /* Main Container & Hero */
+  .main { max-width: 1400px; margin: auto; padding: 28px 5.2% 70px; }
+  .intro {
+    position: relative;
+    overflow: hidden;
+    padding: 34px 38px;
+    border-radius: 28px;
+    background: linear-gradient(115deg, #1a1a2e 0%, #292342 58%, #55304c 100%);
+    color: #fff;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 24px;
+    min-height: 225px;
+    box-shadow: 0 22px 55px #1a1a2e20;
+    margin-bottom: 22px;
+  }
+  .intro:after {
+    content: "🍿";
+    position: absolute;
+    right: 20%;
+    top: -34px;
+    font-size: 180px;
+    opacity: .10;
+    transform: rotate(17deg);
+    pointer-events: none;
+  }
+  .intro > div, .intro > .create { position: relative; z-index: 1; }
+  .eyebrow {
+    font-size: 10px;
+    letter-spacing: 2px;
+    font-weight: 700;
+    color: var(--popcorn);
+    text-transform: uppercase;
+  }
+  .intro h1 {
+    color: white;
+    font-size: clamp(28px, 3.8vw, 48px);
+    max-width: 660px;
+    line-height: 1.12;
+    letter-spacing: -1.6px;
+    margin: 10px 0;
+  }
+  .intro p {
+    color: #e3dce8;
+    font-size: 13.5px;
+    max-width: 520px;
+    line-height: 1.65;
+    margin: 0;
+  }
+  .hero-stats { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+  .hero-stat {
+    background: rgba(255, 255, 255, .09);
+    border: 1px solid rgba(255, 255, 255, .14);
+    padding: 7px 12px;
+    border-radius: 12px;
+    font-size: 11px;
+    color: #fff6ee;
+  }
+  .hero-stat strong { color: var(--popcorn); }
+  .create {
+    background: var(--coral);
+    border: 0;
+    color: white;
+    border-radius: 14px;
+    padding: 15px 21px;
+    font-weight: 700;
+    font-size: 13px;
+    box-shadow: 0 9px 22px #ff5c5c45;
+    white-space: nowrap;
+    transition: .2s;
+  }
+  .create:hover { transform: translateY(-2px); box-shadow: 0 13px 25px #ff5c5c55; }
+
+  /* Category Filter Chips */
+  .filters { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-bottom: 22px; }
+  .chip {
+    border: 1px solid #e9dfd8;
+    background: white;
+    color: #716773;
+    padding: 10px 15px;
+    border-radius: 13px;
+    font-size: 11px;
+    font-weight: 600;
+    transition: .2s;
+  }
+  .chip.active {
+    background: var(--coral);
+    color: white;
+    border-color: var(--coral);
+    box-shadow: 0 6px 16px #ff5c5c30;
+  }
+  .chip .dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--coral);
+    margin-right: 6px;
+    vertical-align: 1px;
+  }
+  .chip.active .dot { background: white; }
+
+  /* Two Column Content */
+  .content {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(420px, .92fr);
+    gap: 20px;
+    align-items: stretch;
+  }
+  .panel {
+    background: white;
+    border: 1px solid #f1e5df;
+    border-radius: 22px;
+    box-shadow: 0 12px 35px #31223a0a;
+    overflow: hidden;
+  }
+  .panelhead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 20px 22px 14px;
+  }
+  .panelhead h2 { font-size: 17px; color: var(--midnight); margin: 0; letter-spacing: -.4px; }
+  .panelhead span { font-size: 10.5px; color: var(--muted); }
+
+  /* Map Controls & Container */
+  .map-filter-bar { display: flex; gap: 7px; flex-wrap: wrap; padding: 0 14px 12px; }
+  .mchip {
+    border: 1px solid #ece0d9;
+    background: #fffaf6;
+    color: #5a505d;
+    padding: 6px 11px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    transition: .15s;
+  }
+  .mchip.active { background: var(--midnight); color: var(--popcorn); border-color: var(--midnight); }
+  .mapwrap { padding: 0 12px 12px; }
+  .map { height: 470px; border-radius: 16px; overflow: hidden; position: relative; background: #e9e8e3; }
+  #liveMap { height: 470px; width: 100%; border-radius: 16px; overflow: hidden; background: #e9e8e3; z-index: 1; }
+  .mapfoot { display: flex; justify-content: space-between; padding: 0 14px 8px; color: #8c8288; font-size: 10px; }
+
+  /* Right Panel & Date Cards */
+  .rightpanel { display: flex; flex-direction: column; }
+  .datehead { padding-bottom: 13px; }
+  .datehead .count {
+    background: #fff0eb;
+    color: var(--coral);
+    padding: 6px 10px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 700;
+  }
+  .cards { padding: 0 15px 15px; display: grid; gap: 12px; }
+  .datecard {
+    border: 1px solid #f0e8e3;
+    border-radius: 17px;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: 108px 1fr;
+    min-height: 142px;
+    transition: .2s;
+    background: white;
+  }
+  .datecard:hover { border-color: #ffc0b8; transform: translateY(-3px); box-shadow: 0 12px 25px #1a1a2e12; }
+  .poster { position: relative; min-height: 142px; background-size: cover; background-position: center; }
+  .poster:after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, #1a1a2e9c, transparent 55%); }
+  .posterlabel { position: absolute; bottom: 10px; left: 10px; z-index: 1; color: white; font-size: 9px; font-weight: 700; }
+  .details { padding: 13px 14px; min-width: 0; }
+  .meta { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .tag { font-size: 8.5px; text-transform: uppercase; letter-spacing: .8px; color: var(--coral); font-weight: 700; }
+  .distance { font-size: 9.5px; color: #958b91; }
+  .details h3 { font-size: 14px; margin: 5px 0 3px; color: var(--midnight); letter-spacing: -.3px; }
+  .sub { font-size: 10px; color: #7d737c; margin: 0 0 8px; font-weight: 500; }
+  .invite { font-size: 10.5px; color: #4f4852; margin: 0 0 10px; line-height: 1.5; }
+  .cardbottom { display: flex; align-items: center; justify-content: space-between; gap: 7px; }
+  .host { display: flex; align-items: center; gap: 6px; font-size: 9.5px; color: #7d747c; }
+  .miniavatar {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #f1c5ad;
+    display: grid;
+    place-items: center;
+    color: white;
+    font-size: 8px;
+    font-weight: 700;
+    font-style: normal;
+  }
+  .join {
+    border: 0;
+    border-radius: 10px;
+    background: #fff0eb;
+    color: var(--coral);
+    padding: 8px 11px;
+    font-size: 9.5px;
+    font-weight: 700;
+    transition: .2s;
+  }
+  .join:hover { background: var(--coral); color: white; }
+  .join.is-interested { background: #e7f5ed; color: #28734d; }
+  .bottomnote {
+    margin: auto 15px 16px;
+    padding: 13px;
+    background: linear-gradient(100deg, #fff1df, #fff6ee);
+    border: 1px solid #ffebd0;
+    border-radius: 13px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .popicon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: #ffe3ae;
+    display: grid;
+    place-items: center;
+    font-size: 17px;
+    flex-shrink: 0;
+  }
+  .bottomnote strong { display: block; font-size: 10.5px; color: var(--midnight); }
+  .bottomnote span { font-size: 9.5px; color: #8c8185; }
+  .footerhint { text-align: center; color: #aaa0a5; font-size: 9.5px; margin-top: 18px; }
+  .mobilebar { display: none; }
+
+  /* Modal & Toast */
+  .modalback {
+    position: fixed;
+    inset: 0;
+    background: #141321a8;
+    backdrop-filter: blur(7px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    z-index: 2000;
+  }
+  .modalback.show { display: flex; }
+  .modal {
+    background: var(--cream);
+    border: 1px solid #fff;
+    width: min(510px, 100%);
+    border-radius: 22px;
+    padding: 26px;
+    box-shadow: 0 30px 90px #100e1d55;
+    position: relative;
+  }
+  .modal h2 { margin: 0 0 5px; color: var(--midnight); font-size: 24px; letter-spacing: -.7px; }
+  .modal p { font-size: 11px; color: #827781; margin: 0 0 20px; }
+  .modal .eyebrow { color: var(--coral); }
+  .close { position: absolute; right: 17px; top: 15px; border: 0; background: white; border-radius: 50%; width: 32px; height: 32px; font-size: 18px; }
+  .field { display: grid; gap: 6px; margin-bottom: 13px; }
+  .field label { font-size: 10px; font-weight: 700; color: #615762; }
+  .field input, .field select {
+    width: 100%;
+    border: 1px solid #e9ddd5;
+    background: white;
+    border-radius: 12px;
+    padding: 12px;
+    font-size: 11px;
+    color: #443b46;
+    outline: none;
+  }
+  .field input:focus, .field select:focus { border-color: var(--coral); }
+  .submit {
+    width: 100%;
+    border: 0;
+    border-radius: 12px;
+    background: var(--coral);
+    color: white;
+    padding: 13px;
+    font-weight: 700;
+    font-size: 12px;
+    margin-top: 5px;
+  }
+  .toast {
+    position: fixed;
+    bottom: 25px;
+    left: 50%;
+    transform: translate(-50%, 20px);
+    opacity: 0;
+    background: var(--midnight);
+    color: white;
+    padding: 12px 18px;
+    border-radius: 30px;
+    font-size: 11px;
+    z-index: 3000;
+    transition: .25s;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* Map Pins & Popups */
+  .leaflet-container { font-family: 'Poppins', sans-serif; }
+  .leaflet-popup-content-wrapper { border-radius: 14px; font-family: 'Poppins', sans-serif; box-shadow: 0 10px 28px #1a1a2e28; }
+  .leaflet-popup-content { font-size: 11px; line-height: 1.55; margin: 13px 15px; color: var(--midnight); }
+  .cinema-pin {
+    width: 34px;
+    height: 34px;
+    border-radius: 50% 50% 50% 8px;
+    transform: rotate(-45deg);
+    background: var(--coral);
+    border: 2.5px solid white;
+    box-shadow: 0 4px 13px #1a1a2e45;
+    display: grid;
+    place-items: center;
+    color: white;
+    font-size: 13px;
+  }
+  .cinema-pin span { transform: rotate(45deg); font-weight: 800; }
+  .cinema-pin.paribu {
+    width: 40px;
+    height: 40px;
+    background: linear-gradient(135deg, #1A1A2E, #352b54);
+    border: 3px solid var(--popcorn);
+    color: var(--popcorn);
+    box-shadow: 0 6px 18px #1a1a2e55;
+  }
+  .user-pin {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #377dff;
+    border: 4px solid white;
+    box-shadow: 0 0 0 7px #377dff30;
+  }
+  .map-status {
+    position: absolute;
+    left: 14px;
+    bottom: 14px;
+    z-index: 500;
+    background: #ffffffed;
+    border: 1px solid #fff;
+    border-radius: 10px;
+    padding: 8px 11px;
+    color: #615a64;
+    font-size: 9.5px;
+    box-shadow: 0 4px 15px #1a1a2e12;
+    max-width: 75%;
+  }
+  .map-tools { position: absolute; right: 14px; top: 14px; z-index: 500; display: grid; gap: 6px; }
+  .map-tools button {
+    border: 0;
+    background: white;
+    color: var(--midnight);
+    border-radius: 10px;
+    padding: 9px 11px;
+    font-size: 10px;
+    font-weight: 700;
+    box-shadow: 0 4px 14px #1a1a2e20;
+  }
+  .map-tools button:hover { background: var(--cream); }
+  .map-legend {
+    position: absolute;
+    left: 14px;
+    top: 14px;
+    z-index: 500;
+    background: #ffffffed;
+    padding: 8px 11px;
+    border-radius: 10px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--midnight);
+    box-shadow: 0 4px 15px #1a1a2e12;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .legend-badge {
+    background: var(--midnight);
+    color: var(--popcorn);
+    border: 1.5px solid var(--popcorn);
+    border-radius: 6px;
+    padding: 1px 6px;
+    font-size: 9px;
+    font-weight: 800;
+  }
+  .cinema-popup { min-width: 235px; font-family: 'Poppins', sans-serif; color: #1A1A2E; }
+  .cinema-popup strong { font-size: 13.5px; display: block; margin-top: 4px; }
+  .cinema-popup .popup-sub { font-size: 10px; color: #736a77; margin: 3px 0 9px; }
+  .paribu-tag {
+    display: inline-block;
+    background: #1A1A2E;
+    color: #FFC66D;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 6px;
+    letter-spacing: .4px;
+  }
+  .popup-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 9px 0; }
+  .popup-stat { background: #fff6ee; border-radius: 9px; padding: 8px; }
+  .popup-stat b { display: block; font-size: 17px; color: #1A1A2E; }
+  .popup-stat span { font-size: 9px; color: #817985; }
+  .popup-actions { display: grid; gap: 6px; }
+  .popup-checkin {
+    width: 100%;
+    border: 0;
+    border-radius: 9px;
+    background: #FF5C5C;
+    color: #fff;
+    padding: 9px;
+    font: 600 10px 'Poppins', sans-serif;
+    cursor: pointer;
+  }
+  .popup-checkin.active { background: #1A1A2E; }
+  .popup-plan {
+    width: 100%;
+    border: 1px solid #e6d7ce;
+    border-radius: 9px;
+    background: #fffaf6;
+    color: #1A1A2E;
+    padding: 8px;
+    font: 600 10px 'Poppins', sans-serif;
+    cursor: pointer;
+  }
+  .beta-note {
+    font-size: 9.5px;
+    color: #8b8188;
+    background: #fff8f2;
+    border: 1px solid #f2e6dd;
+    border-radius: 9px;
+    padding: 8px 10px;
+    margin: 0 14px 12px;
+    line-height: 1.5;
+  }
+
+  @media (max-width: 950px) {
+    .content { grid-template-columns: 1fr; }
+    .map, #liveMap { height: 380px; }
+    .nav { display: none; }
+  }
+  @media (max-width: 650px) {
+    .topbar { height: 64px; padding: 0 16px; }
+    .pilot-pill { display: none; }
+    .intro { display: block; padding: 24px 20px; min-height: 0; border-radius: 22px; }
+    .intro:after { right: -12px; top: 5px; font-size: 115px; }
+    .intro .create { margin-top: 16px; }
+    .main { padding: 20px 14px 92px; }
+    .datecard { grid-template-columns: 92px 1fr; }
+    .mobilebar {
+      display: flex;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: #fffaf6;
+      border-top: 1px solid #eee5df;
+      z-index: 1500;
+      justify-content: space-around;
+      padding: 9px 5px calc(9px + env(safe-area-inset-bottom));
+      box-shadow: 0 -8px 25px #1a1a2e0b;
+    }
+    .mobilebar a { display: grid; justify-items: center; gap: 3px; text-decoration: none; color: #8c838b; font-size: 8px; }
+    .mobilebar a.active { color: var(--coral); }
+    .mobilebar b { font-size: 18px; font-weight: 500; }
+    .mobilebar .plus {
+      background: var(--coral);
+      color: white;
+      width: 35px;
+      height: 35px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      margin-top: -15px;
+      box-shadow: 0 6px 14px #ff5c5c44;
+    }
+  }
+/* Authentication */
+.avatar{border:0;cursor:pointer;font-family:inherit}
+.auth-google{width:100%;display:flex;justify-content:center;align-items:center;gap:10px;border:1px solid #e9ddd5;background:#fff;border-radius:11px;padding:12px;font-size:12px;font-weight:700;color:#342d38}
+.auth-google:hover{background:#fffaf6;border-color:#d8c9bf}
+.auth-divider{display:flex;align-items:center;gap:10px;color:#9a9097;font-size:10px;margin:15px 0}
+.auth-divider:before,.auth-divider:after{content:'';height:1px;background:#e9ddd5;flex:1}
+.auth-tabs{display:flex;gap:8px;margin:0 0 16px}
+.auth-tabs button{flex:1;border:1px solid #e9ddd5;background:white;border-radius:9px;padding:9px;font-size:11px;font-weight:700;color:#776d77}
+.auth-tabs button.active{background:var(--midnight);color:white;border-color:var(--midnight)}
+.auth-message{font-size:10px!important;line-height:1.5;margin:10px 0 0!important;min-height:16px}
+.auth-message.error{color:#b33b3b!important}.auth-message.success{color:#28734d!important}
+.auth-signout{width:100%;border:1px solid #e9ddd5;background:white;color:#655b65;border-radius:10px;padding:10px;font-size:11px;font-weight:700;margin-top:10px}
+.auth-hidden{display:none!important}
+
+
+
+/* FIYOMO Profile */
+.profile-modal{max-height:90vh;overflow:auto}
+.profile-intro{display:flex;align-items:center;gap:13px;margin:12px 0 18px}
+.profile-photo{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#FF5C5C,#1A1A2E);color:#fff;font-weight:800;font-size:20px;overflow:hidden;flex-shrink:0}
+.profile-photo img{width:100%;height:100%;object-fit:cover}
+.profile-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.profile-grid .field.full{grid-column:1/-1}
+.profile-modal textarea{width:100%;min-height:76px;resize:vertical;border:1px solid #e9ddd5;background:white;border-radius:12px;padding:12px;font:11px 'Poppins',sans-serif;color:#443b46;outline:none}
+.profile-modal textarea:focus{border-color:var(--coral)}
+.profile-help{font-size:9px;color:#938891;line-height:1.5;margin:-5px 0 12px}
+.profile-actions{display:flex;gap:9px;margin-top:10px}
+.profile-actions .submit{flex:1}
+.profile-secondary{border:1px solid #e9ddd5;background:#fff;color:#655b65;border-radius:12px;padding:12px 15px;font-size:11px;font-weight:700}
+@media(max-width:520px){.profile-grid{grid-template-columns:1fr}.profile-grid .field.full{grid-column:auto}.profile-modal{padding:20px}}
+
+
+/* Shared Movie Dates + Matches */
+.shared-date-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.shared-date-actions .join{min-width:120px}
+.interest-count{font-size:10px;color:#7d7180;font-weight:700}
+.matches-modal{max-height:82vh;overflow:auto}
+.match-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid #eee4df}
+.match-person{display:flex;align-items:center;gap:10px;min-width:0}
+.match-person .miniavatar{width:34px;height:34px;display:grid;place-items:center;border-radius:50%;color:#fff;flex-shrink:0}
+.match-actions{display:flex;gap:7px;flex-wrap:wrap}
+.match-actions button{border:0;border-radius:9px;padding:9px 12px;font:700 10px 'Poppins',sans-serif;cursor:pointer}
+.match-accept{background:var(--coral);color:white}
+.match-muted{background:#f5efeb;color:#625766}
+.empty-state{padding:22px;text-align:center;color:#8a7f88;font-size:12px}
+
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="brand-wrap">
+      <a class="brand" href="#">
+        <!-- Approved Inline SVG Mark: Popcorn cloud + Coral cinema ticket/speech bubble + White play triangle -->
+        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M18 25C13.5 25 10 21.5 10 17C10 13.1 12.8 9.8 16.6 9.1C18.3 5.5 22 3 26.2 3C30.8 3 34.7 6 36.1 10.2C37.2 9.7 38.5 9.5 39.8 9.5C44.9 9.5 49 13.6 49 18.7C49 22.3 46.9 25.4 43.8 26.9" fill="#FFC66D" stroke="#1A1A2E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M14 24H46C50.4183 24 54 27.5817 54 32V42C54 46.4183 50.4183 50 46 50H25L15 58V50H14C9.58172 50 6 46.4183 6 42V32C6 27.5817 9.58172 24 14 24Z" fill="#FF5C5C" stroke="#1A1A2E" stroke-width="4" stroke-linejoin="round"/>
+          <path d="M26 31.5L38 37.5L26 43.5V31.5Z" fill="#FFF6EE"/>
+        </svg>
+        <span>
+          <strong>FIYOMO</strong>
+          <small>FIND YOUR MOVIE FRIEND</small>
+        </span>
+      </a>
+      <span class="pilot-pill"><i></i> İSTANBUL PILOT BETA</span>
+    </div>
+
+    <nav class="nav">
+      <a class="active" href="#discover">Discover</a>
+      <a href="#map">Istanbul Map</a>
+      <a href="#dates">Movie Dates</a>
+      <a href="#matches" id="navMatches">Matches</a>
+    </nav>
+
+    <div class="right">
+      <button class="location" id="locationBtn" type="button">⌖ &nbsp; Istanbul, TR</button>
+      <button class="avatar" id="accountBtn" type="button" aria-label="Account">MC</button>
+    </div>
+  </header>
+
+  <main class="main" id="discover">
+    <!-- Hero Banner -->
+    <div class="intro">
+      <div>
+        <div class="eyebrow">ISTANBUL PILOT · MOVIES ARE BETTER TOGETHER</div>
+        <h1>Your next movie buddy in Istanbul is out there. <span style="color:var(--coral)">🍿</span></h1>
+        <p>Explore Paribu Cineverse venues across both sides of Istanbul, check in at your cinema, or post a movie invite.</p>
+        <div class="hero-stats">
+          <div class="hero-stat"><strong id="heroParibuCount">29</strong> Paribu Cineverse venues mapped</div>
+          <div class="hero-stat"><strong>Anadolu &amp; Avrupa</strong> full city coverage</div>
+        </div>
+      </div>
+      <button class="create" id="openModal" type="button">＋ Create a movie date</button>
+    </div>
+
+    <!-- Category Filter Chips -->
+    <div class="filters">
+      <button class="chip active" data-filter="all" type="button">All dates</button>
+      <button class="chip" data-filter="tickets" type="button"><span class="dot"></span>Two tickets</button>
+      <button class="chip" data-filter="popcorn" type="button">🍿 Popcorn dates</button>
+      <button class="chip" data-filter="spontaneous" type="button">Spontaneous</button>
+      <button class="chip" data-filter="tonight" type="button">Tonight</button>
+    </div>
+
+    <!-- Main 2-Column Layout -->
+    <div class="content">
+      <!-- Left Panel: Istanbul Map -->
+      <section class="panel" id="map">
+        <div class="panelhead">
+          <div>
+            <h2>Explore Istanbul cinemas</h2>
+            <span>Paribu Cineverse network &amp; nearby theatres</span>
+          </div>
+          <span>⌖ Istanbul Pilot</span>
+        </div>
+
+        <div class="map-filter-bar">
+          <button class="mchip active" data-mapfilter="all" type="button">All Istanbul</button>
+          <button class="mchip" data-mapfilter="paribu" type="button">★ Paribu Cineverse only</button>
+          <button class="mchip" data-mapfilter="anadolu" type="button">Anadolu Yakası</button>
+          <button class="mchip" data-mapfilter="avrupa" type="button">Avrupa Yakası</button>
+        </div>
+
+        <div class="mapwrap">
+          <div class="map">
+            <div id="liveMap" aria-label="Interactive map showing Istanbul cinemas"></div>
+            <div class="map-legend"><span class="legend-badge">P</span> Paribu Cineverse</div>
+            <div class="map-tools">
+              <button id="locateMe" type="button">◎ &nbsp; Use my location</button>
+              <button id="resetIstanbul" type="button">⌖ &nbsp; All Istanbul</button>
+            </div>
+            <div class="map-status" id="mapStatus">Loading Istanbul Paribu Cineverse network…</div>
+          </div>
+        </div>
+
+        <div class="mapfoot">
+          <span id="cinemaCount">29 Paribu Cineverse venues active</span>
+          <span>© OpenStreetMap contributors</span>
+        </div>
+        <div class="beta-note">Istanbul Pilot Beta: All 29 Paribu Cineverse branches are permanently pinned across Istanbul so you can test check-ins and movie date invites directly on the map.</div>
+      </section>
+
+      <!-- Right Panel: Movie Dates Feed -->
+      <section class="panel rightpanel" id="dates">
+        <div class="panelhead datehead">
+          <div>
+            <h2>Movie dates in Istanbul</h2>
+            <span>Sample invites · Create yours to test</span>
+          </div>
+          <span class="count" id="inviteCount">3 open invites</span>
+        </div>
+
+        <div class="cards" id="dateCards">
+          <article class="datecard" data-type="tickets">
+            <div class="poster" style="background-image:linear-gradient(0deg,#17152544,#17152511),url('https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500&q=85')">
+              <span class="posterlabel">TONIGHT · 20:30</span>
+            </div>
+            <div class="details">
+              <div class="meta">
+                <span class="tag">Two tickets</span>
+                <span class="distance">Acıbadem · Anadolu</span>
+              </div>
+              <h3>Movie night at Akasya?</h3>
+              <p class="sub">Paribu Cineverse Akasya · Film to be decided</p>
+              <p class="invite">“I have two IMAX tickets for tonight. Want to join me?”</p>
+              <div class="cardbottom">
+                <span class="host"><i class="miniavatar">A</i> Alex, 27</span>
+                <button class="join" type="button">I'm interested</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="datecard" data-type="popcorn">
+            <div class="poster" style="background-image:linear-gradient(0deg,#17152544,#17152511),url('https://images.unsplash.com/photo-1578849278619-e73505e9610f?w=500&q=85')">
+              <span class="posterlabel">TONIGHT · 21:15</span>
+            </div>
+            <div class="details">
+              <div class="meta">
+                <span class="tag">Popcorn date</span>
+                <span class="distance">Levent · Avrupa</span>
+              </div>
+              <h3>Popcorn is on me 🍿</h3>
+              <p class="sub">Paribu Cineverse Kanyon · Dune: Part Two</p>
+              <p class="invite">“Got a large menu at Kanyon. Too much for one person!”</p>
+              <div class="cardbottom">
+                <span class="host"><i class="miniavatar" style="background:#d99c9b">S</i> Sam, 25</span>
+                <button class="join" type="button">I'm interested</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="datecard" data-type="spontaneous">
+            <div class="poster" style="background-image:linear-gradient(0deg,#17152544,#17152511),url('https://images.unsplash.com/photo-1440404653325-ab127d49abc1?w=500&q=85')">
+              <span class="posterlabel">TODAY · 19:45</span>
+            </div>
+            <div class="details">
+              <div class="meta">
+                <span class="tag">Spontaneous</span>
+                <span class="distance">Küçükyalı · Anadolu</span>
+              </div>
+              <h3>One film, two strangers?</h3>
+              <p class="sub">Paribu Cineverse Hilltown Küçükyalı · Gold Class</p>
+              <p class="invite">“In the mood for a good movie and good company after work.”</p>
+              <div class="cardbottom">
+                <span class="host"><i class="miniavatar" style="background:#b4a4c9">J</i> Jamie, 29</span>
+                <button class="join" type="button">I'm interested</button>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div class="bottomnote">
+          <div class="popicon">🍿</div>
+          <div>
+            <strong>Testing the Istanbul Beta?</strong>
+            <span>Click any Paribu Cineverse pin on the map to check in or create a plan directly from that cinema.</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="footerhint">FIYOMO · ISTANBUL PILOT BETA · Paribu Cineverse network &amp; sample discovery cards</div>
+  </main>
+
+  <!-- Mobile Bottom Bar -->
+  <nav class="mobilebar">
+    <a class="active" href="#discover"><b>⌂</b>Discover</a>
+    <a href="#map"><b>⌖</b>Map</a>
+    <a href="#" id="mobileCreate"><b class="plus">＋</b>Create</a>
+    <a href="#matches" id="mobileMatches"><b>♡</b>Matches</a>
+    <a href="#discover" id="mobileProfile"><b>◉</b>Pilot Beta</a>
+  </nav>
+</div>
+
+<!-- Create Movie Date Modal -->
+<div class="modalback" id="modal">
+  <div class="modal">
+    <button class="close" id="closeModal" type="button" aria-label="Close">×</button>
+    <div class="eyebrow">MAKE IT A MOVIE DATE</div>
+    <h2>Create your movie plan</h2>
+    <p>Pick a Paribu Cineverse venue in Istanbul and invite someone.</p>
+    <div class="field">
+      <label for="kind">What kind of date?</label>
+      <select id="kind">
+        <option value="tickets">Two tickets — join me!</option>
+        <option value="popcorn">Popcorn date — let's share</option>
+        <option value="looking">Looking for a movie date</option>
+        <option value="spontaneous">Spontaneous movie night</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="dateMovie">Movie</label>
+      <input id="dateMovie" required maxlength="80" placeholder="What are we watching? (e.g. Dune: Part Two)">
+    </div>
+    <div class="field">
+      <label for="dateCinema">Paribu Cineverse / Cinema</label>
+      <input id="dateCinema" list="istanbulCinemasList" required maxlength="100" placeholder="Choose or type a cinema in Istanbul">
+      <datalist id="istanbulCinemasList"></datalist>
+    </div>
+    <div class="field">
+      <label for="dateWhen">Date &amp; time</label>
+      <input id="dateWhen" type="datetime-local" required>
+    </div>
+    <button class="submit" id="publish" type="button">Publish movie date (Beta)</button>
+  </div>
+</div>
+
+<div class="modalback" id="authModal"><div class="modal">
+<button class="close" id="closeAuth" type="button" aria-label="Close">×</button>
+<div class="eyebrow">WELCOME TO FIYOMO</div><h2 id="authHeading">Find your movie person.</h2>
+<p id="authDescription">Sign in to create movie dates and meet your movie person.</p>
+<div class="auth-tabs"><button type="button" id="loginTab" class="active">Sign in</button><button type="button" id="signupTab">Create account</button></div>
+<button class="auth-google" type="button" id="googleSignIn"><span style="font-weight:800;color:#4285F4;font-size:15px">G</span> Continue with Google</button>
+<div class="auth-divider">or continue with email</div>
+<form id="authForm">
+<div class="field auth-hidden" id="nameField"><label for="authName">Your name</label><input id="authName" type="text" autocomplete="name" placeholder="Your name"></div>
+<div class="field"><label for="authEmail">Email address</label><input id="authEmail" type="email" autocomplete="email" required placeholder="you@example.com"></div>
+<div class="field"><label for="authPassword">Password</label><input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="At least 6 characters"></div>
+<button class="submit" id="authSubmit" type="submit">Sign in</button>
+</form>
+<p class="auth-message" id="authMessage" role="status" aria-live="polite"></p>
+<button class="auth-signout auth-hidden" id="signOutBtn" type="button">Sign out</button>
+</div></div>
+
+
+
+<div class="modalback" id="matchesModal">
+  <div class="modal matches-modal">
+    <button class="close" id="closeMatches" type="button" aria-label="Close">×</button>
+    <div class="eyebrow">YOUR FIYOMO CONNECTIONS</div>
+    <h2>Matches & interests</h2>
+    <p>People interested in your invites and invitations you've received.</p>
+    <div id="matchesContent"><div class="empty-state">Sign in to see your matches.</div></div>
+  </div>
+</div>
+
+<!-- User Profile Modal -->
+<div class="modalback" id="profileModal">
+  <div class="modal profile-modal">
+    <button class="close" id="closeProfile" type="button" aria-label="Close">×</button>
+    <div class="eyebrow">YOUR FIYOMO IDENTITY</div>
+    <h2>Your movie profile</h2>
+    <p>Tell the community a little about yourself and the movies you love.</p>
+    <div class="profile-intro">
+      <div class="profile-photo" id="profilePhotoPreview">F</div>
+      <div><strong id="profileNamePreview">FIYOMO Member</strong><div class="profile-help" style="margin:4px 0 0">Your profile is saved securely to your account.</div></div>
+    </div>
+    <form id="profileForm">
+      <div class="profile-grid">
+        <div class="field"><label for="profileName">Display name</label><input id="profileName" maxlength="40" required placeholder="How should we call you?"></div>
+        <div class="field"><label for="profileAge">Age</label><input id="profileAge" type="number" min="18" max="99" placeholder="18+"></div>
+        <div class="field"><label for="profileCity">City</label><input id="profileCity" maxlength="40" value="Istanbul" placeholder="Istanbul"></div>
+        <div class="field"><label for="profileDistrict">District</label><input id="profileDistrict" maxlength="50" placeholder="Kadıköy, Beşiktaş..."></div>
+        <div class="field"><label for="profileGender">Gender (optional)</label><select id="profileGender"><option value="">Prefer not to say</option><option>Woman</option><option>Man</option><option>Non-binary</option><option>Other</option></select></div>
+        <div class="field"><label for="profileLanguages">Languages</label><input id="profileLanguages" maxlength="100" placeholder="Turkish, English"></div>
+        <div class="field full"><label for="profileBio">About me</label><textarea id="profileBio" maxlength="300" placeholder="A little about your personality and what you enjoy..."></textarea></div>
+        <div class="field full"><label for="profileGenres">Favorite movie genres</label><input id="profileGenres" maxlength="180" placeholder="Comedy, Sci-fi, Drama"></div>
+        <div class="field full"><label for="profileMovies">Favorite movies</label><input id="profileMovies" maxlength="180" placeholder="Interstellar, Inception, ..."></div>
+      </div>
+      <p class="profile-help">Separate genres, movie titles and languages with commas. Your exact location is not collected here.</p>
+      <button class="submit" id="saveProfile" type="submit">Save profile</button>
+    </form>
+    <p class="auth-message" id="profileMessage" role="status" aria-live="polite"></p>
+    <button class="auth-signout" id="profileSignOut" type="button">Sign out</button>
+  </div>
+</div>
+
+<!-- Toast Feedback -->
+<div class="toast" id="toast">Ready!</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+// All 29 real Paribu Cineverse venues in Istanbul (Anadolu & Avrupa)
+const PARIBU_ISTANBUL = [
+  // Anadolu Yakası (12)
+  { id:'pc-akasya', name:'Paribu Cineverse Akasya', district:'Acıbadem · Üsküdar', side:'anadolu', lat:41.0022, lon:29.0548 },
+  { id:'pc-emaar', name:'Paribu Cineverse Emaar Square Mall', district:'Ünalan · Üsküdar', side:'anadolu', lat:41.0036, lon:29.0706 },
+  { id:'pc-nautilus', name:'Paribu Cineverse Tepe Nautilus', district:'Acıbadem · Kadıköy', side:'anadolu', lat:40.9999, lon:29.0315 },
+  { id:'pc-hilltown', name:'Paribu Cineverse Hilltown Küçükyalı', district:'Küçükyalı · Maltepe', side:'anadolu', lat:40.9467, lon:29.1187 },
+  { id:'pc-piazza', name:'Paribu Cineverse Maltepe Piazza', district:'Cevizli · Maltepe', side:'anadolu', lat:40.9163, lon:29.1565 },
+  { id:'pc-anatolium', name:'Paribu Cineverse Anatolium Marmara', district:'Soğanlık · Kartal', side:'anadolu', lat:40.9096, lon:29.1773 },
+  { id:'pc-pendorya', name:'Paribu Cineverse Pendorya', district:'Çamçeşme · Pendik', side:'anadolu', lat:40.8832, lon:29.2571 },
+  { id:'pc-viaport', name:'Paribu Cineverse Viaport', district:'Yenişehir · Pendik', side:'anadolu', lat:40.9355, lon:29.3264 },
+  { id:'pc-brandium', name:'Paribu Cineverse Brandium', district:'Küçükbakkalköy · Ataşehir', side:'anadolu', lat:40.9854, lon:29.1268 },
+  { id:'pc-akyaka', name:'Paribu Cineverse Akyaka Park', district:'Saray · Ümraniye', side:'anadolu', lat:41.0268, lon:29.1137 },
+  { id:'pc-metrogarden', name:'Paribu Cineverse Metrogarden', district:'Çekmeköy / Ümraniye', side:'anadolu', lat:41.0156, lon:29.1864 },
+  { id:'pc-acarkent', name:'Paribu Cineverse Acarkent Coliseum', district:'Acarlar · Beykoz', side:'anadolu', lat:41.1068, lon:29.1262 },
+  // Avrupa Yakası (17)
+  { id:'pc-kanyon', name:'Paribu Cineverse Kanyon', district:'Levent · Beşiktaş', side:'avrupa', lat:41.0785, lon:29.0110 },
+  { id:'pc-zorlu', name:'Paribu Cineverse Zorlu Center', district:'Levazım · Beşiktaş', side:'avrupa', lat:41.0666, lon:29.0176 },
+  { id:'pc-cevahir', name:'Paribu Cineverse Cevahir', district:'Mecidiyeköy · Şişli', side:'avrupa', lat:41.0631, lon:28.9926 },
+  { id:'pc-trump', name:'Paribu Cineverse Trump Towers', district:'Mecidiyeköy · Şişli', side:'avrupa', lat:41.0680, lon:28.9922 },
+  { id:'pc-istinyepark', name:'Paribu Cineverse İstinyePark', district:'İstinye · Sarıyer', side:'avrupa', lat:41.1105, lon:29.0332 },
+  { id:'pc-vadistanbul', name:'Paribu Cineverse Vadistanbul', district:'Ayazağa · Sarıyer', side:'avrupa', lat:41.1066, lon:28.9873 },
+  { id:'pc-axiskagithane', name:'Paribu Cineverse Axis Kağıthane', district:'Merkez · Kağıthane', side:'avrupa', lat:41.0846, lon:28.9722 },
+  { id:'pc-axisistanbul', name:'Paribu Cineverse Axis İstanbul', district:'Topçular · Eyüpsultan', side:'avrupa', lat:41.0335, lon:28.9189 },
+  { id:'pc-isfanbul', name:'Paribu Cineverse İsfanbul', district:'Yeşilpınar · Eyüpsultan', side:'avrupa', lat:41.0715, lon:28.9225 },
+  { id:'pc-historia', name:'Paribu Cineverse Historia', district:'Aksaray · Fatih', side:'avrupa', lat:41.0138, lon:28.9437 },
+  { id:'pc-kale', name:'Paribu Cineverse Kale Center', district:'Güven · Güngören', side:'avrupa', lat:41.0156, lon:28.8842 },
+  { id:'pc-capacity', name:'Paribu Cineverse Capacity', district:'Zeytinlik · Bakırköy', side:'avrupa', lat:40.9774, lon:28.8719 },
+  { id:'pc-aplus', name:'Paribu Cineverse Ataköy A Plus', district:'Ataköy · Bakırköy', side:'avrupa', lat:40.9838, lon:28.8552 },
+  { id:'pc-aquaflorya', name:'Paribu Cineverse Aqua Florya', district:'Florya · Bakırköy', side:'avrupa', lat:40.9652, lon:28.7988 },
+  { id:'pc-akbati', name:'Paribu Cineverse Akbatı', district:'Bahçeşehir · Esenyurt', side:'avrupa', lat:41.0574, lon:28.6716 },
+  { id:'pc-marmarapark', name:'Paribu Cineverse Marmara Park', district:'Güzelyurt · Esenyurt', side:'avrupa', lat:41.0138, lon:28.6455 },
+  { id:'pc-avlu34', name:'Paribu Cineverse Avlu 34', district:'Merkez · Arnavutköy', side:'avrupa', lat:41.1844, lon:28.7418 }
+];
+
+// Toast & Modal Controls
+const modal = document.getElementById('modal');
+const toast = document.getElementById('toast');
+let toastTimer = null;
+
+function showToast(msg) {
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2900);
+}
+
+function setDefaultDateTime() {
+  const dt = new Date(Date.now() + 2 * 3600 * 1000);
+  dt.setMinutes(0, 0, 0);
+  const localIso = new Date(dt.getTime() - dt.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  if (!document.getElementById('dateWhen').value) {
+    document.getElementById('dateWhen').value = localIso;
+  }
+}
+
+function openModal() {
+  setDefaultDateTime();
+  modal.classList.add('show');
+}
+function closeModal() {
+  modal.classList.remove('show');
+}
+
+document.getElementById('openModal').onclick = openModal;
+document.getElementById('mobileCreate').onclick = e => { e.preventDefault(); openModal(); };
+document.getElementById('closeModal').onclick = closeModal;
+modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+
+// Account button is managed by Firebase Authentication below.
+document.getElementById('navMatches').onclick = e => { e.preventDefault(); showToast('Matches inbox opens when someone accepts your movie invite.'); };
+document.getElementById('mobileMatches').onclick = e => { e.preventDefault(); showToast('Matches inbox opens when someone accepts your movie invite.'); };
+
+// Populate Datalist with all 29 Paribu Cineverse cinemas
+const datalist = document.getElementById('istanbulCinemasList');
+PARIBU_ISTANBUL.forEach(c => {
+  const opt = document.createElement('option');
+  opt.value = c.name;
+  datalist.append(opt);
+});
+
+// Shared Movie Dates are managed through Firestore in the Firebase module below.
+// Remove old hard-coded pilot cards: only live Firestore invites are shown.
+const dateMovie = document.getElementById('dateMovie');
+const dateCinema = document.getElementById('dateCinema');
+const dateWhen = document.getElementById('dateWhen');
+const dateCards = document.getElementById('dateCards');
+const kindSelect = document.getElementById('kind');
+dateCards.querySelectorAll('.datecard').forEach(card => card.remove());
+document.getElementById('inviteCount').textContent = '0 open invites';
+
+// Interactive Leaflet Map for Istanbul + Paribu Cineverse + OSM Overpass Merge
+const statusEl = document.getElementById('mapStatus');
+const countEl = document.getElementById('cinemaCount');
+const ISTANBUL_CENTER = [41.015, 28.995];
+
+const map = L.map('liveMap', { scrollWheelZoom: false }).setView(ISTANBUL_CENTER, 11);
+const tileAttribution = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
+const transparentTile = 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  errorTileUrl: transparentTile,
+  attribution: tileAttribution
+}).addTo(map);
+
+map.whenReady(() => setTimeout(() => map.invalidateSize(), 250));
+
+const cinemaLayer = L.layerGroup().addTo(map);
+let userMarker = null;
+let osmCinemas = [];
+let activeMapFilter = 'all';
+
+const paribuIcon = L.divIcon({
+  className: '',
+  html: '<div class="cinema-pin paribu"><span>P</span></div>',
+  iconSize: [40, 40],
+  iconAnchor: [20, 38],
+  popupAnchor: [0, -34]
+});
+const cinemaIcon = L.divIcon({
+  className: '',
+  html: '<div class="cinema-pin"><span>▶</span></div>',
+  iconSize: [34, 34],
+  iconAnchor: [17, 32],
+  popupAnchor: [0, -28]
+});
+const userIcon = L.divIcon({
+  className: '',
+  html: '<div class="user-pin"></div>',
+  iconSize: [18, 18],
+  iconAnchor: [9, 9]
+});
+
+function setStatus(text) {
+  statusEl.textContent = text;
+}
+function escapeHtml(v) {
+  return String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+const betaCheckinKey = 'fiyomo_istanbul_checkins_v1';
+function getBetaCheckins() {
+  try { return JSON.parse(localStorage.getItem(betaCheckinKey) || '[]'); } catch { return []; }
+}
+function isCheckedIn(id) {
+  return getBetaCheckins().includes(id);
+}
+
+window.fiyomoToggleCheckin = id => {
+  if (!window.fiyomoSignedIn) { window.dispatchEvent(new Event('fiyomoAuthRequired')); return; }
+  const items = getBetaCheckins();
+  const next = items.includes(id) ? items.filter(x => x !== id) : [...items, id];
+  try { localStorage.setItem(betaCheckinKey, JSON.stringify(next)); } catch (e) {}
+  const count = document.getElementById(`popupCheckin-${id}`);
+  if (count) count.textContent = next.includes(id) ? '1' : '0';
+  const btn = document.querySelector('.leaflet-popup .popup-checkin');
+  if (btn) {
+    const active = next.includes(id);
+    btn.classList.toggle('active', active);
+    btn.textContent = active ? '✓ I’m here · Check out' : 'I’m here · Check in';
+  }
+  showToast(next.includes(id) ? 'You checked in at this cinema!' : 'Your check-in was removed.');
+};
+
+window.fiyomoPlanHere = cinemaName => {
+  map.closePopup();
+  dateCinema.value = cinemaName;
+  openModal();
+};
+
+function renderCinemas() {
+  cinemaLayer.clearLayers();
+  let list = PARIBU_ISTANBUL.map(c => ({ ...c, isParibu: true }));
+
+  if (activeMapFilter === 'all') {
+    osmCinemas.forEach(o => {
+      // Deduplicate OSM cinemas within ~400m of permanent Paribu pins
+      const dup = list.some(p => Math.abs(p.lat - o.lat) < 0.004 && Math.abs(p.lon - o.lon) < 0.004);
+      if (!dup) list.push(o);
+    });
+  } else if (activeMapFilter === 'paribu') {
+    list = list.filter(c => c.isParibu);
+  } else if (activeMapFilter === 'anadolu') {
+    list = list.filter(c => c.side === 'anadolu');
+  } else if (activeMapFilter === 'avrupa') {
+    list = list.filter(c => c.side === 'avrupa');
+  }
+
+  list.forEach(c => {
+    const safeNameAttr = escapeHtml(c.name).replace(/'/g, "\\'");
+    const marker = L.marker([c.lat, c.lon], {
+      icon: c.isParibu ? paribuIcon : cinemaIcon,
+      zIndexOffset: c.isParibu ? 500 : 0
+    }).bindPopup(`
+      <div class="cinema-popup">
+        ${c.isParibu ? '<span class="paribu-tag">★ PARİBU CİNEVERSE</span>' : ''}
+        <strong>${escapeHtml(c.name)}</strong>
+        <div class="popup-sub">${escapeHtml(c.district || 'Istanbul')}</div>
+        <div class="popup-stats">
+          <div class="popup-stat"><b>${c.isParibu ? '3' : '1'}</b><span>Online now · beta</span></div>
+          <div class="popup-stat"><b id="popupCheckin-${c.id}">${isCheckedIn(c.id) ? 1 : 0}</b><span>Checked in</span></div>
+        </div>
+        <div class="popup-actions">
+          <button class="popup-checkin ${isCheckedIn(c.id) ? 'active' : ''}" type="button" onclick="window.fiyomoToggleCheckin('${c.id}')">${isCheckedIn(c.id) ? '✓ I’m here · Check out' : 'I’m here · Check in'}</button>
+          <button class="popup-plan" type="button" onclick="window.fiyomoPlanHere('${safeNameAttr}')">＋ Create movie date here</button>
+        </div>
+      </div>`, { minWidth: 245 });
+    marker.addTo(cinemaLayer);
+  });
+
+  const paribuShown = list.filter(x => x.isParibu).length;
+  countEl.textContent = `${paribuShown} Paribu Cineverse · ${list.length} total venues shown`;
+  setStatus(`Istanbul Pilot active: ${paribuShown} Paribu Cineverse venues ready on map.`);
+}
+
+async function fetchIstanbulOsmCinemas() {
+  const q = `[out:json][timeout:20];(node["amenity"="cinema"](40.82,28.55,41.22,29.40);way["amenity"="cinema"](40.82,28.55,41.22,29.40););out center tags;`;
+  try {
+    const r = await fetch('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+      body: 'data=' + encodeURIComponent(q)
+    });
+    if (!r.ok) return;
+    const data = await r.json();
+    osmCinemas = (data.elements || []).map(el => {
+      const lat = el.lat ?? el.center?.lat;
+      const lon = el.lon ?? el.center?.lon;
+      if (!lat || !lon) return null;
+      const name = el.tags?.name || el.tags?.['name:en'] || 'Cinema';
+      return {
+        id: `osm-${el.type}-${el.id}`,
+        name,
+        district: el.tags?.['addr:suburb'] || 'Istanbul · OpenStreetMap',
+        side: lon > 29.015 ? 'anadolu' : 'avrupa',
+        lat,
+        lon,
+        isParibu: /paribu|cineverse|cinemaximum/i.test(name)
+      };
+    }).filter(Boolean);
+    renderCinemas();
+  } catch (e) {}
+}
+
+document.querySelectorAll('.mchip').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.mchip').forEach(x => x.classList.remove('active'));
+    btn.classList.add('active');
+    activeMapFilter = btn.dataset.mapfilter;
+    if (activeMapFilter === 'anadolu') map.setView([40.975, 29.135], 11);
+    else if (activeMapFilter === 'avrupa') map.setView([41.045, 28.905], 11);
+    else map.setView(ISTANBUL_CENTER, 11);
+    renderCinemas();
+  };
+});
+
+document.getElementById('resetIstanbul').onclick = () => {
+  activeMapFilter = 'all';
+  document.querySelectorAll('.mchip').forEach(x => x.classList.toggle('active', x.dataset.mapfilter === 'all'));
+  map.setView(ISTANBUL_CENTER, 11);
+  renderCinemas();
+};
+
+renderCinemas();
+fetchIstanbulOsmCinemas();
+
+function locate() {
+  if (!navigator.geolocation) {
+    showToast('Location is not supported by this browser.');
+    return;
+  }
+  setStatus('Waiting for your location permission…');
+  navigator.geolocation.getCurrentPosition(pos => {
+    const { latitude, longitude } = pos.coords;
+    map.setView([latitude, longitude], 13);
+    if (userMarker) map.removeLayer(userMarker);
+    userMarker = L.marker([latitude, longitude], { icon: userIcon }).addTo(map).bindPopup('Your approximate location');
+    userMarker.openPopup();
+    document.getElementById('locationBtn').textContent = '◎ Your location · Istanbul';
+    showToast('Map centered near you.');
+  }, () => {
+    setStatus('Showing all Istanbul Paribu Cineverse venues.');
+    showToast('Location unavailable — showing all Istanbul venues.');
+  }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 120000 });
+}
+
+document.getElementById('locateMe').onclick = locate;
+document.getElementById('locationBtn').onclick = locate;
+
+// Category Filter Chips for Right Panel Cards
+document.querySelectorAll('.chip').forEach(c => {
+  c.onclick = () => {
+    document.querySelectorAll('.chip').forEach(x => x.classList.remove('active'));
+    c.classList.add('active');
+    const f = c.dataset.filter;
+    document.querySelectorAll('.datecard').forEach(card => {
+      const show = f === 'all' || card.dataset.type === f || (f === 'tonight' && card.textContent.includes('TONIGHT'));
+      card.style.display = show ? 'grid' : 'none';
+    });
+  };
+});
+</script>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
+import { getFirestore, doc, getDoc, setDoc, serverTimestamp, collection, addDoc, onSnapshot, query, orderBy, getDocs, updateDoc, where } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import {
+  getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
+  createUserWithEmailAndPassword, signInWithEmailAndPassword,
+  updateProfile, onAuthStateChanged, signOut
+} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+
+const firebaseConfig = {
+  apiKey: 'AIzaSyDD3nq8hyaXKa5bHjm34oTfsAHjZjF-gaM',
+  authDomain: 'fiyomo.com',
+  projectId: 'fiyomo-a2c45',
+  storageBucket: 'fiyomo-a2c45.firebasestorage.app',
+  messagingSenderId: '451147034083',
+  appId: '1:451147034083:web:51876602659731384904d6',
+  measurementId: 'G-SR51ZJWHKX'
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const googleProvider = new GoogleAuthProvider();
+const authModal = document.getElementById('authModal');
+const accountBtn = document.getElementById('accountBtn');
+const authForm = document.getElementById('authForm');
+const authMessage = document.getElementById('authMessage');
+const authHeading = document.getElementById('authHeading');
+const authDescription = document.getElementById('authDescription');
+const authSubmit = document.getElementById('authSubmit');
+const nameField = document.getElementById('nameField');
+const authName = document.getElementById('authName');
+const authEmail = document.getElementById('authEmail');
+const authPassword = document.getElementById('authPassword');
+const googleButton = document.getElementById('googleSignIn');
+const signOutButton = document.getElementById('signOutBtn');
+let authMode = 'login';
+
+function setMessage(message, type = '') {
+  authMessage.textContent = message;
+  authMessage.className = 'auth-message' + (type ? ' ' + type : '');
+}
+function openAuth() { authModal.classList.add('show'); setMessage(''); }
+function closeAuth() { authModal.classList.remove('show'); }
+function setMode(mode) {
+  authMode = mode;
+  const signup = mode === 'signup';
+  document.getElementById('loginTab').classList.toggle('active', !signup);
+  document.getElementById('signupTab').classList.toggle('active', signup);
+  nameField.classList.toggle('auth-hidden', !signup);
+  authName.required = signup;
+  authPassword.autocomplete = signup ? 'new-password' : 'current-password';
+  authHeading.textContent = signup ? 'Create your FIYOMO account.' : 'Find your movie person.';
+  authDescription.textContent = signup ? 'Create an account and start planning your movie dates.' : 'Sign in to create movie dates and meet your movie person.';
+  authSubmit.textContent = signup ? 'Create account' : 'Sign in';
+  setMessage('');
+}
+function friendlyError(error) {
+  const messages = {
+    'auth/email-already-in-use': 'This email is already registered. Please sign in instead.',
+    'auth/invalid-email': 'Please enter a valid email address.',
+    'auth/weak-password': 'Please choose a stronger password (at least 6 characters).',
+    'auth/invalid-credential': 'Email or password is incorrect.',
+    'auth/user-not-found': 'No account was found with this email.',
+    'auth/wrong-password': 'The password is incorrect.',
+    'auth/popup-closed-by-user': 'The Google sign-in window was closed before completion.',
+    'auth/popup-blocked': 'Your browser blocked the pop-up. Allow pop-ups and try again.',
+    'auth/unauthorized-domain': 'This website domain is not authorized in Firebase Authentication settings.'
+  };
+  return messages[error.code] || 'Something went wrong. Please try again.';
+}
+function showSignedInUser(user) {
+  window.fiyomoUser = user ? {
+    uid: user.uid,
+    displayName: user.displayName || '',
+    email: user.email || '',
+    photoURL: user.photoURL || ''
+  } : null;
+  const label = user.displayName || user.email || 'My account';
+  accountBtn.textContent = user.displayName ? user.displayName.trim().split(/\s+/).slice(0,2).map(x => x[0]).join('').toUpperCase() : (user.email || 'U').slice(0,1).toUpperCase();
+  accountBtn.title = label + ' · Account settings';
+  accountBtn.style.backgroundImage = user.photoURL ? `url("${user.photoURL}")` : '';
+  accountBtn.style.backgroundSize = 'cover';
+  accountBtn.style.color = user.photoURL ? 'transparent' : 'white';
+}
+
+const profileModal = document.getElementById('profileModal');
+const profileForm = document.getElementById('profileForm');
+const profileMessage = document.getElementById('profileMessage');
+const profileFields = {
+  name: document.getElementById('profileName'),
+  age: document.getElementById('profileAge'),
+  city: document.getElementById('profileCity'),
+  district: document.getElementById('profileDistrict'),
+  gender: document.getElementById('profileGender'),
+  languages: document.getElementById('profileLanguages'),
+  bio: document.getElementById('profileBio'),
+  genres: document.getElementById('profileGenres'),
+  movies: document.getElementById('profileMovies')
+};
+let currentProfile = null;
+
+function profileNotice(message, type = '') {
+  profileMessage.textContent = message;
+  profileMessage.className = 'auth-message' + (type ? ' ' + type : '');
+}
+function openProfile() {
+  if (!auth.currentUser) { setMode('login'); openAuth(); return; }
+  profileModal.classList.add('show');
+}
+function closeProfile() { profileModal.classList.remove('show'); }
+function splitCsv(value) {
+  return value.split(',').map(x => x.trim()).filter(Boolean).slice(0, 20);
+}
+function setProfilePreview(name, photoURL) {
+  document.getElementById('profileNamePreview').textContent = name || 'FIYOMO Member';
+  const preview = document.getElementById('profilePhotoPreview');
+  if (photoURL) preview.innerHTML = `<img src="${photoURL}" alt="Profile photo">`;
+  else preview.textContent = (name || 'F').trim().slice(0, 1).toUpperCase();
+}
+function fillProfileForm(data, user) {
+  profileFields.name.value = data.displayName || user.displayName || '';
+  profileFields.age.value = data.age || '';
+  profileFields.city.value = data.city || 'Istanbul';
+  profileFields.district.value = data.district || '';
+  profileFields.gender.value = data.gender || '';
+  profileFields.languages.value = (data.languages || []).join(', ');
+  profileFields.bio.value = data.bio || '';
+  profileFields.genres.value = (data.favoriteGenres || []).join(', ');
+  profileFields.movies.value = (data.favoriteMovies || []).join(', ');
+  setProfilePreview(profileFields.name.value || user.email, user.photoURL);
+}
+async function loadOrCreateProfile(user) {
+  const profileRef = doc(db, 'users', user.uid);
+  const publicProfileRef = doc(db, 'publicProfiles', user.uid);
+  const [snap, publicSnap] = await Promise.all([getDoc(profileRef), getDoc(publicProfileRef)]);
+  if (snap.exists() || publicSnap.exists()) {
+    currentProfile = { ...(snap.exists() ? snap.data() : {}), ...(publicSnap.exists() ? publicSnap.data() : {}) };
+    fillProfileForm(currentProfile, user);
+    return;
+  }
+  const initialProfile = {
+    uid: user.uid,
+    displayName: user.displayName || (user.email ? user.email.split('@')[0] : 'FIYOMO Member'),
+    email: user.email || '',
+    photoURL: user.photoURL || '',
+    age: null,
+    gender: '',
+    city: 'Istanbul',
+    district: '',
+    bio: '',
+    languages: [],
+    favoriteGenres: [],
+    favoriteMovies: [],
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  };
+  const publicProfile = {
+    uid: user.uid,
+    displayName: initialProfile.displayName,
+    photoURL: initialProfile.photoURL,
+    age: null,
+    gender: '',
+    city: 'Istanbul',
+    district: '',
+    bio: '',
+    languages: [],
+    favoriteGenres: [],
+    favoriteMovies: [],
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  };
+  await Promise.all([
+    setDoc(profileRef, { uid: user.uid, email: user.email || '', createdAt: serverTimestamp(), updatedAt: serverTimestamp() }, { merge: true }),
+    setDoc(publicProfileRef, publicProfile, { merge: true })
+  ]);
+  currentProfile = { ...initialProfile, ...publicProfile };
+  fillProfileForm(initialProfile, user);
+  // First-time users are invited to complete their profile.
+  profileModal.classList.add('show');
+  profileNotice('Welcome! Complete your profile to get started.', 'success');
+}
+
+accountBtn.addEventListener('click', () => {
+  if (auth.currentUser) {
+    document.querySelector('.auth-tabs').classList.remove('auth-hidden');
+    googleButton.classList.remove('auth-hidden');
+    document.querySelector('.auth-divider').classList.remove('auth-hidden');
+    authForm.classList.remove('auth-hidden');
+    signOutButton.classList.add('auth-hidden');
+    openProfile();
+  } else {
+    document.querySelector('.auth-tabs').classList.remove('auth-hidden');
+    googleButton.classList.remove('auth-hidden');
+    document.querySelector('.auth-divider').classList.remove('auth-hidden');
+    authForm.classList.remove('auth-hidden');
+    signOutButton.classList.add('auth-hidden');
+    setMode('login');
+    openAuth();
+  }
+});
+document.getElementById('closeProfile').addEventListener('click', closeProfile);
+profileModal.addEventListener('click', event => { if (event.target === profileModal) closeProfile(); });
+
+profileForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const user = auth.currentUser;
+  if (!user) { profileNotice('Please sign in again to save your profile.', 'error'); return; }
+  const displayName = profileFields.name.value.trim();
+  const ageRaw = profileFields.age.value.trim();
+  const age = ageRaw ? Number(ageRaw) : null;
+  if (!displayName) { profileNotice('Please enter a display name.', 'error'); return; }
+  if (age !== null && (!Number.isInteger(age) || age < 18 || age > 99)) {
+    profileNotice('FIYOMO is for adults. Please enter an age between 18 and 99.', 'error'); return;
+  }
+  const saveButton = document.getElementById('saveProfile');
+  saveButton.disabled = true;
+  profileNotice('Saving your profile…');
+  const profileData = {
+    uid: user.uid,
+    displayName,
+    email: user.email || '',
+    photoURL: user.photoURL || '',
+    age,
+    gender: profileFields.gender.value,
+    city: profileFields.city.value.trim() || 'Istanbul',
+    district: profileFields.district.value.trim(),
+    languages: splitCsv(profileFields.languages.value),
+    bio: profileFields.bio.value.trim(),
+    favoriteGenres: splitCsv(profileFields.genres.value),
+    favoriteMovies: splitCsv(profileFields.movies.value),
+    updatedAt: serverTimestamp()
+  };
+  try {
+    const privateData = { uid: user.uid, email: user.email || '', updatedAt: serverTimestamp() };
+    const publicData = {
+      uid: user.uid,
+      displayName,
+      photoURL: user.photoURL || '',
+      age,
+      gender: profileFields.gender.value,
+      city: profileFields.city.value.trim() || 'Istanbul',
+      district: profileFields.district.value.trim(),
+      languages: splitCsv(profileFields.languages.value),
+      bio: profileFields.bio.value.trim(),
+      favoriteGenres: splitCsv(profileFields.genres.value),
+      favoriteMovies: splitCsv(profileFields.movies.value),
+      updatedAt: serverTimestamp()
+    };
+    await Promise.all([
+      setDoc(doc(db, 'users', user.uid), privateData, { merge: true }),
+      setDoc(doc(db, 'publicProfiles', user.uid), publicData, { merge: true })
+    ]);
+    if (user.displayName !== displayName) await updateProfile(user, { displayName });
+    currentProfile = { ...privateData, ...publicData };
+    showSignedInUser({ ...user, displayName });
+    setProfilePreview(displayName, user.photoURL);
+    profileNotice('Your profile has been saved.', 'success');
+    window.showFiyomoToast?.('Profile saved successfully.');
+    setTimeout(closeProfile, 850);
+  } catch (error) {
+    console.error('FIYOMO profile save failed:', error);
+    profileNotice('Could not save your profile. Check Firestore security rules and try again.', 'error');
+  } finally {
+    saveButton.disabled = false;
+  }
+});
+
+document.getElementById('profileSignOut').addEventListener('click', async () => {
+  try { await signOut(auth); closeProfile(); window.showFiyomoToast?.('You have signed out.'); }
+  catch (error) { profileNotice(friendlyError(error), 'error'); }
+});
+
+window.addEventListener('fiyomoAuthRequired', () => { setMode('login'); openAuth(); });
+document.getElementById('closeAuth').addEventListener('click', closeAuth);
+authModal.addEventListener('click', event => { if (event.target === authModal) closeAuth(); });
+document.getElementById('loginTab').addEventListener('click', () => setMode('login'));
+document.getElementById('signupTab').addEventListener('click', () => setMode('signup'));
+
+googleButton.addEventListener('click', async () => {
+  googleButton.disabled = true;
+  setMessage('Connecting to Google…');
+  try {
+    await signInWithPopup(auth, googleProvider);
+    closeAuth();
+    setMessage('');
+    document.querySelector('.auth-tabs').classList.remove('auth-hidden');
+    googleButton.classList.remove('auth-hidden');
+    document.querySelector('.auth-divider').classList.remove('auth-hidden');
+    authForm.classList.remove('auth-hidden');
+    signOutButton.classList.add('auth-hidden');
+    window.showFiyomoToast?.('Welcome to FIYOMO! You are signed in.');
+  } catch (error) {
+    // If the browser blocks the popup, retry Google sign-in with a full-page redirect.
+    if (error.code === 'auth/popup-blocked') {
+      setMessage('Opening Google sign-in…');
+      try {
+        await signInWithRedirect(auth, googleProvider);
+        return;
+      } catch (redirectError) {
+        setMessage(friendlyError(redirectError), 'error');
+      }
+    } else {
+      setMessage(friendlyError(error), 'error');
+    }
+  } finally {
+    googleButton.disabled = false;
+  }
+});
+
+getRedirectResult(auth).then(result => {
+  if (result && result.user) {
+    closeAuth();
+    window.showFiyomoToast?.('Welcome to FIYOMO! You are signed in.');
+  }
+}).catch(error => {
+  console.error('FIYOMO Google redirect sign-in failed:', error);
+  setMessage(friendlyError(error), 'error');
+});
+
+authForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  authSubmit.disabled = true;
+  setMessage(authMode === 'signup' ? 'Creating your account…' : 'Signing you in…');
+  try {
+    if (authMode === 'signup') {
+      const credential = await createUserWithEmailAndPassword(auth, authEmail.value.trim(), authPassword.value);
+      const displayName = authName.value.trim();
+      if (displayName) await updateProfile(credential.user, { displayName });
+    } else {
+      await signInWithEmailAndPassword(auth, authEmail.value.trim(), authPassword.value);
+    }
+    closeAuth();
+    authForm.reset();
+    window.showFiyomoToast?.(authMode === 'signup' ? 'Your FIYOMO account has been created.' : 'Welcome back to FIYOMO!');
+  } catch (error) { setMessage(friendlyError(error), 'error'); }
+  finally { authSubmit.disabled = false; }
+});
+
+signOutButton.addEventListener('click', async () => {
+  try {
+    await signOut(auth);
+    closeAuth();
+    document.querySelector('.auth-tabs').classList.remove('auth-hidden');
+    googleButton.classList.remove('auth-hidden');
+    document.querySelector('.auth-divider').classList.remove('auth-hidden');
+    authForm.classList.remove('auth-hidden');
+    signOutButton.classList.add('auth-hidden');
+    window.showFiyomoToast?.('You have signed out.');
+  } catch (error) { setMessage(friendlyError(error), 'error'); }
+});
+
+
+// Shared Movie Dates: every signed-in user reads the same Firestore feed.
+let stopInvitesListener = null;
+let stopMatchesListener = null;
+let liveInvites = [];
+const matchesModal = document.getElementById('matchesModal');
+const matchesContent = document.getElementById('matchesContent');
+
+function inviteTypeLabel(kind) {
+  return ({ tickets: 'Two tickets', popcorn: 'Popcorn date', looking: 'Movie date', spontaneous: 'Spontaneous' })[kind] || 'Movie date';
+}
+function initials(name) {
+  return String(name || 'F').trim().split(/\s+/).slice(0,2).map(x => x[0]).join('').toUpperCase();
+}
+function renderSharedInvites() {
+  dateCards.replaceChildren();
+  const user = auth.currentUser;
+  const visible = liveInvites.filter(item => item.status === 'open' && item.when && new Date(item.when).getTime() > Date.now() - 60 * 60 * 1000);
+  visible.sort((a,b) => new Date(a.when) - new Date(b.when));
+  visible.forEach(item => {
+    const own = !!user && item.ownerUid === user.uid;
+    const card = document.createElement('article');
+    card.className = 'datecard';
+    card.dataset.type = item.kind === 'looking' ? 'spontaneous' : item.kind;
+    const poster = document.createElement('div');
+    poster.className = 'poster';
+    poster.style.backgroundImage = 'linear-gradient(0deg,#171525aa,#17152522),linear-gradient(135deg,#FF5C5C,#1A1A2E)';
+    const when = new Date(item.when);
+    const today = when.toDateString() === new Date().toDateString();
+    const time = document.createElement('span');
+    time.className = 'posterlabel';
+    time.textContent = (today ? 'TONIGHT · ' : when.toLocaleDateString([], {weekday:'short'}).toUpperCase()+' · ') + when.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+    poster.append(time);
+
+    const details = document.createElement('div');
+    details.className = 'details';
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const tag = document.createElement('span');
+    tag.className = 'tag';
+    tag.textContent = inviteTypeLabel(item.kind);
+    const cinemaMeta = document.createElement('span');
+    cinemaMeta.className = 'distance';
+    cinemaMeta.textContent = item.city || 'Istanbul';
+    meta.append(tag, cinemaMeta);
+
+    const title = document.createElement('h3');
+    title.textContent = item.movie || 'Movie date';
+    const sub = document.createElement('p');
+    sub.className = 'sub';
+    sub.textContent = item.cinema || 'Cinema to be decided';
+    const inviteText = document.createElement('p');
+    inviteText.className = 'invite';
+    inviteText.textContent = item.message || (item.kind === 'popcorn' ? 'I have popcorn to share. Want to join?' : item.kind === 'tickets' ? 'I have two tickets. Want to come with me?' : 'Looking for someone to enjoy a great movie together.');
+
+    const bottom = document.createElement('div');
+    bottom.className = 'cardbottom';
+    const host = document.createElement('span');
+    host.className = 'host';
+    const avatar = document.createElement('i');
+    avatar.className = 'miniavatar';
+    avatar.textContent = initials(item.authorName);
+    if (item.authorPhoto) {
+      avatar.style.backgroundImage = `url("${item.authorPhoto}")`;
+      avatar.style.backgroundSize = 'cover';
+      avatar.textContent = '';
+    }
+    const hostName = document.createElement('span');
+    hostName.textContent = item.authorName || 'FIYOMO Member';
+    host.append(avatar, hostName);
+
+    const actions = document.createElement('div');
+    actions.className = 'shared-date-actions';
+    const interestCount = document.createElement('span');
+    interestCount.className = 'interest-count';
+    interestCount.textContent = `${item.interestCount || 0} interested`;
+    actions.append(interestCount);
+    const action = document.createElement('button');
+    action.className = 'join';
+    action.type = 'button';
+    if (own) {
+      action.textContent = 'View interests';
+      action.onclick = () => openInviteInterests(item);
+    } else {
+      action.textContent = item.myInterest ? (item.myInterest.status === 'accepted' ? 'Matched ✓' : 'Interested ✓') : "I'm interested";
+      action.disabled = item.myInterest?.status === 'accepted';
+      if (item.myInterest?.status === 'pending') action.classList.add('is-interested');
+      action.onclick = () => toggleInviteInterest(item);
+    }
+    actions.append(action);
+    bottom.append(host, actions);
+    details.append(meta, title, sub, inviteText, bottom);
+    card.append(poster, details);
+    dateCards.append(card);
+  });
+  document.getElementById('inviteCount').textContent = `${visible.length} open invites`;
+  if (!visible.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent = user ? 'No open movie dates yet. Be the first to create one!' : 'Sign in to explore movie invites from the FIYOMO community.';
+    dateCards.append(empty);
+  }
+}
+
+async function loadMyInterest(invite) {
+  const user = auth.currentUser;
+  if (!user || invite.ownerUid === user.uid) return null;
+  try {
+    const snap = await getDoc(doc(db,'movieDates',invite.id,'interests',user.uid));
+    return snap.exists() ? snap.data() : null;
+  } catch (e) { console.warn('Could not load invite interest', e); return null; }
+}
+async function refreshInviteInterestStates() {
+  const user = auth.currentUser;
+  if (!user) return;
+  const enriched = await Promise.all(liveInvites.map(async item => ({...item, myInterest: await loadMyInterest(item)})));
+  // Do not overwrite a newer snapshot with a stale async result.
+  if (auth.currentUser?.uid === user.uid) {
+    liveInvites = enriched;
+    renderSharedInvites();
+  }
+}
+async function toggleInviteInterest(item) {
+  const user = auth.currentUser;
+  if (!user) { window.dispatchEvent(new Event('fiyomoAuthRequired')); return; }
+  if (item.ownerUid === user.uid) { showToast('This is your own invite.'); return; }
+  const interestRef = doc(db,'movieDates',item.id,'interests',user.uid);
+  try {
+    const existing = await getDoc(interestRef);
+    if (existing.exists() && existing.data().status !== 'withdrawn') {
+      await updateDoc(interestRef,{status:'withdrawn',updatedAt:serverTimestamp()});
+      
+      showToast('Your interest was withdrawn.');
+    } else {
+      await setDoc(interestRef,{
+        userUid:user.uid,
+        displayName:user.displayName || user.email?.split('@')[0] || 'FIYOMO Member',
+        photoURL:user.photoURL || '',
+        status:'pending',
+        createdAt:serverTimestamp(),
+        updatedAt:serverTimestamp()
+      });
+      
+      showToast('Interest sent to the invite owner!');
+    }
+  } catch(error) {
+    console.error('Invite interest error:',error);
+    showToast('Could not send interest. Please check Firestore Rules.');
+  }
+}
+async function openInviteInterests(invite) {
+  matchesContent.replaceChildren();
+  matchesContent.innerHTML = '<div class="empty-state">Loading interests…</div>';
+  matchesModal.classList.add('show');
+  try {
+    const snap = await getDocs(collection(db,'movieDates',invite.id,'interests'));
+    matchesContent.replaceChildren();
+    const pending = snap.docs.filter(d => d.data().status === 'pending');
+    if (!pending.length) {
+      matchesContent.innerHTML = '<div class="empty-state">No pending interests yet. We will show new people here.</div>';
+      return;
+    }
+    pending.forEach(d => {
+      const person = d.data();
+      const row = document.createElement('div');
+      row.className = 'match-row';
+      const who = document.createElement('div');
+      who.className = 'match-person';
+      const avatar = document.createElement('i');
+      avatar.className = 'miniavatar';
+      avatar.textContent = initials(person.displayName);
+      const label = document.createElement('strong');
+      label.textContent = person.displayName || 'FIYOMO Member';
+      who.append(avatar,label);
+      const buttons = document.createElement('div');
+      buttons.className = 'match-actions';
+      const accept = document.createElement('button');
+      accept.className = 'match-accept';
+      accept.textContent = 'Accept';
+      accept.onclick = async () => {
+        accept.disabled = true;
+        try {
+          await updateDoc(doc(db,'movieDates',invite.id,'interests',d.id),{status:'accepted',updatedAt:serverTimestamp()});
+          const matchId = `${invite.id}_${d.id}`;
+          await setDoc(doc(db,'matches',matchId),{
+            inviteId:invite.id,
+            hostUid:invite.ownerUid,
+            participantUids:[invite.ownerUid,d.id],
+            participantNames:[invite.authorName || 'FIYOMO Member',person.displayName || 'FIYOMO Member'],
+            movie:invite.movie,
+            cinema:invite.cinema,
+            when:invite.when,
+            status:'matched',
+            createdAt:serverTimestamp()
+          });
+          showToast(`You matched with ${person.displayName || 'a FIYOMO member'}!`);
+          openMatches();
+        } catch(error) {
+          console.error('Accept interest failed:',error);
+          showToast('Could not accept. Please check Firestore Rules.');
+          accept.disabled = false;
+        }
+      };
+      buttons.append(accept);
+      row.append(who,buttons);
+      matchesContent.append(row);
+    });
+  } catch(error) {
+    console.error('Loading invite interests failed:',error);
+    matchesContent.innerHTML = '<div class="empty-state">Could not load interests. Check Firestore Rules.</div>';
+  }
+}
+async function openMatches() {
+  matchesModal.classList.add('show');
+  matchesContent.innerHTML = '<div class="empty-state">Loading your matches…</div>';
+  const user = auth.currentUser;
+  if (!user) { matchesContent.innerHTML = '<div class="empty-state">Sign in to see your matches.</div>'; return; }
+  try {
+    const snap = await getDocs(query(collection(db,'matches'),where('participantUids','array-contains',user.uid)));
+    matchesContent.replaceChildren();
+    if (snap.empty) {
+      matchesContent.innerHTML = '<div class="empty-state">No matches yet. Send interest to a movie invite or accept someone who is interested in yours.</div>';
+      return;
+    }
+    snap.forEach(d => {
+      const m = d.data();
+      const row = document.createElement('div');
+      row.className = 'match-row';
+      const info = document.createElement('div');
+      info.className = 'match-person';
+      const avatar = document.createElement('i');
+      avatar.className = 'miniavatar';
+      avatar.textContent = '🍿';
+      const label = document.createElement('div');
+      const title = document.createElement('strong');
+      title.textContent = m.movie || 'Movie date match';
+      const sub = document.createElement('div');
+      sub.className = 'profile-help';
+      sub.style.margin = '3px 0 0';
+      const other = (m.participantNames || []).filter((n,i)=>m.participantUids[i] !== user.uid);
+      sub.textContent = `${other.join(', ') || 'FIYOMO member'} · ${m.cinema || 'Cinema to be decided'}`;
+      label.append(title,sub);
+      info.append(avatar,label);
+      row.append(info);
+      matchesContent.append(row);
+    });
+  } catch(error) {
+    console.error('Matches load failed:',error);
+    matchesContent.innerHTML = '<div class="empty-state">Could not load matches. Check Firestore Rules.</div>';
+  }
+}
+document.getElementById('navMatches').onclick = e => { e.preventDefault(); openMatches(); };
+document.getElementById('mobileMatches').onclick = e => { e.preventDefault(); openMatches(); };
+document.getElementById('closeMatches').onclick = () => matchesModal.classList.remove('show');
+matchesModal.addEventListener('click',e=>{if(e.target===matchesModal)matchesModal.classList.remove('show');});
+
+async function publishSharedInvite() {
+  if (!auth.currentUser) { window.dispatchEvent(new Event('fiyomoAuthRequired')); return; }
+  if (!dateMovie.value.trim() || !dateCinema.value.trim() || !dateWhen.value) {
+    showToast('Please complete the movie, cinema and date fields.');
+    return;
+  }
+  const when = new Date(dateWhen.value);
+  if (when.getTime() < Date.now() - 60000) { showToast('Please choose an upcoming date and time.'); return; }
+  const user = auth.currentUser;
+  const profileSnap = await getDoc(doc(db,'users',user.uid)).catch(()=>null);
+  const profile = profileSnap?.exists() ? profileSnap.data() : {};
+  try {
+    await addDoc(collection(db,'movieDates'),{
+      ownerUid:user.uid,
+      authorName:profile.displayName || user.displayName || user.email?.split('@')[0] || 'FIYOMO Member',
+      authorPhoto:profile.photoURL || user.photoURL || '',
+      city:profile.city || 'Istanbul',
+      kind:kindSelect.value,
+      movie:dateMovie.value.trim(),
+      cinema:dateCinema.value.trim(),
+      when:when.toISOString(),
+      message:kindSelect.value === 'popcorn' ? 'I have popcorn to share. Want to join?' : kindSelect.value === 'tickets' ? 'I have two tickets. Want to come with me?' : 'Looking for someone to enjoy a great movie together.',
+      interestCount:0,
+      status:'open',
+      createdAt:serverTimestamp()
+    });
+    closeModal();
+    dateMovie.value='';
+    dateCinema.value='';
+    dateWhen.value='';
+    showToast('Your movie invite is now shared with the FIYOMO community!');
+  } catch(error) {
+    console.error('Publishing movie date failed:',error);
+    showToast('Could not publish. Check Firestore Rules and try again.');
+  }
+}
+document.getElementById('publish').onclick = publishSharedInvite;
+
+function startSharedFeed() {
+  if (stopInvitesListener) stopInvitesListener();
+  if (stopMatchesListener) stopMatchesListener();
+  liveInvites = [];
+  if (!auth.currentUser) { renderSharedInvites(); return; }
+  const q = query(collection(db,'movieDates'),orderBy('createdAt','desc'));
+  stopInvitesListener = onSnapshot(q, async snap => {
+    liveInvites = snap.docs.map(d=>({id:d.id,...d.data()}));
+    await refreshInviteInterestStates();
+    renderSharedInvites();
+  }, error => {
+    console.error('Movie date feed error:',error);
+    showToast('Could not load shared invites. Check Firestore Rules.');
+  });
+}
+
+onAuthStateChanged(auth, async user => {
+  window.fiyomoSignedIn = !!user;
+  if (user) {
+    showSignedInUser(user);
+    startSharedFeed();
+    window.dispatchEvent(new Event('fiyomoUserChanged'));
+    try {
+      await loadOrCreateProfile(user);
+    } catch (error) {
+      console.error('FIYOMO profile load failed:', error);
+      window.showFiyomoToast?.('Signed in, but profile data could not load. Check Firestore rules.');
+    }
+  } else {
+    currentProfile = null;
+    if (stopInvitesListener) { stopInvitesListener(); stopInvitesListener = null; }
+    liveInvites = [];
+    renderSharedInvites();
+    window.fiyomoUser = null;
+    window.dispatchEvent(new Event('fiyomoUserChanged'));
+    accountBtn.textContent = 'MC';
+    accountBtn.title = 'Sign in or create an account';
+    accountBtn.style.backgroundImage = '';
+    accountBtn.style.color = 'white';
+  }
+});
+</script>
+</body>
+</html>
