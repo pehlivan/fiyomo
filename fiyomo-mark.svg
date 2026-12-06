@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="FIYOMO popcorn ticket mark">
+ <path d="M26 44c-9-2-13-12-7-20 5-7 14-8 21-3 1-12 11-20 23-17 8 2 13 8 14 16 9-5 21-1 24 9 2 7-1 13-7 17l-4 4H32z" fill="#FFC66D" stroke="#1A1A2E" stroke-width="7" stroke-linejoin="round"/>
+ <path d="M27 47h76c8 0 14 6 14 14v27c0 8-6 14-14 14H51l-19 17v-17h-5c-8 0-14-6-14-14V61c0-8 6-14 14-14z" fill="#FF5C5C" stroke="#1A1A2E" stroke-width="7" stroke-linejoin="round"/>
+ <path d="M57 62c-3-2-7 0-7 4v19c0 4 4 6 7 4l18-10c4-2 4-6 0-8z" fill="#FFF6EE"/>
+</svg>
