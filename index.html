@@ -233,6 +233,12 @@ googleButton.addEventListener('click', async () => {
     signOutButton.classList.add('auth-hidden');
     window.showFiyomoToast?.('Welcome to FIYOMO! You are signed in.');
   } catch (error) {
+    console.error(
+  'FIYOMO GOOGLE AUTH ERROR:',
+  error.code,
+  error.message,
+  error
+);
     // If the browser blocks the popup, retry Google sign-in with a full-page redirect.
     if (error.code === 'auth/popup-blocked') {
       setMessage('Opening Google sign-in…');
