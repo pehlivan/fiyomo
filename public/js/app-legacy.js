@@ -91,6 +91,64 @@ function ensureCinemaOption(name) {
 
 document.getElementById('inviteCount').textContent = '0 açık plan';
 
+// Film seçimi: Türkiye'de vizyondaki filmler (TMDB, /api/now-playing üzerinden).
+// Liste yüklenemezse veya film listede yoksa elle yazılabilir.
+const moviePick = document.getElementById('moviePick');
+const moviePickPoster = document.getElementById('moviePickPoster');
+const MOVIE_OTHER = '__other__';
+let nowPlaying = [];
+
+function updateMoviePickUi() {
+  const other = moviePick.value === MOVIE_OTHER;
+  dateMovie.hidden = !other;
+  dateMovie.required = other;
+  const m = nowPlaying.find(x => String(x.id) === moviePick.value);
+  if (m && m.poster) { moviePickPoster.src = m.poster; moviePickPoster.hidden = false; }
+  else { moviePickPoster.hidden = true; moviePickPoster.removeAttribute('src'); }
+}
+moviePick.addEventListener('change', () => {
+  updateMoviePickUi();
+  if (moviePick.value === MOVIE_OTHER) dateMovie.focus();
+});
+
+async function loadNowPlaying() {
+  try {
+    const r = await fetch('/api/now-playing');
+    const data = await r.json();
+    nowPlaying = Array.isArray(data.movies) ? data.movies : [];
+  } catch (e) { nowPlaying = []; }
+  const placeholder = new Option(nowPlaying.length ? 'Vizyondaki bir film seç' : 'Bir film seç', '');
+  placeholder.disabled = true;
+  placeholder.selected = true;
+  const options = [placeholder];
+  if (nowPlaying.length) {
+    const group = document.createElement('optgroup');
+    group.label = 'Vizyonda · Türkiye';
+    nowPlaying.forEach(m => group.append(new Option(m.year ? `${m.title} (${m.year})` : m.title, String(m.id))));
+    options.push(group);
+  }
+  options.push(new Option('Listede yok, kendim yazacağım', MOVIE_OTHER));
+  moviePick.replaceChildren(...options);
+  if (!nowPlaying.length) moviePick.value = MOVIE_OTHER;
+  updateMoviePickUi();
+}
+loadNowPlaying();
+
+// Seçilen film: { title, id, poster } ya da seçim yoksa null.
+window.fiyomoSelectedMovie = () => {
+  if (moviePick.value === MOVIE_OTHER) {
+    const title = dateMovie.value.trim();
+    return title ? { title, id: null, poster: '' } : null;
+  }
+  const m = nowPlaying.find(x => String(x.id) === moviePick.value);
+  return m ? { title: m.title, id: m.id, poster: m.poster || '' } : null;
+};
+window.fiyomoResetMovie = () => {
+  dateMovie.value = '';
+  moviePick.value = nowPlaying.length ? '' : MOVIE_OTHER;
+  updateMoviePickUi();
+};
+
 // İstanbul haritası: Paribu Cineverse + OpenStreetMap sinemaları
 const statusEl = document.getElementById('mapStatus');
 const countEl = document.getElementById('cinemaCount');
