@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>FIYOMO · Yönetim paneli</title>
+<meta name="theme-color" content="#1A1A2E">
+<link rel="icon" type="image/svg+xml" href="/assets/fiyomo-mark.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/src/admin/admin.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/app/"><img src="/assets/fiyomo-mark.svg" alt="" width="34" height="34"><span>FIYOMO</span><em>Yönetim</em></a>
+  <div class="top-actions">
+    <span class="updated" id="updated"></span>
+    <button class="btn ghost" id="csvBtn" type="button" hidden>CSV indir</button>
+    <button class="btn" id="refreshBtn" type="button" hidden>Yenile</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="state" id="state">Yükleniyor…</div>
+
+  <div id="dash" hidden>
+    <section>
+      <h1>Genel bakış</h1>
+      <p class="lead">Sayılar canlı veritabanından alınır. Kişisel bilgi gösterilmez, yalnızca toplamlar.</p>
+      <div class="hero-kpis" id="heroKpis"></div>
+    </section>
+
+    <section>
+      <h2>Topluluk ve etkinlik</h2>
+      <div class="kpis" id="kpis"></div>
+    </section>
+
+    <section>
+      <h2>Dönüşüm</h2>
+      <div class="kpis ratios" id="ratios"></div>
+    </section>
+
+    <section>
+      <h2>Son 30 gün</h2>
+      <p class="lead">Günlük yeni kayıtlar. Bir sütunun üzerine gelince o günün sayısı görünür.</p>
+      <div class="charts" id="charts"></div>
+      <details class="table-wrap">
+        <summary>Günlük tabloyu göster</summary>
+        <div id="table"></div>
+      </details>
+    </section>
+  </div>
+</main>
+
+<div class="tip" id="tip" role="tooltip" hidden></div>
+<script type="module" src="/src/admin/admin.js"></script>
+</body>
+</html>

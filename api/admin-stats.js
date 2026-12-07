@@ -1,0 +1,132 @@
+// Yönetici paneli istatistikleri (Faz 3). Vercel sunucusuz fonksiyonu.
+//
+// Yalnızca ADMIN_UIDS ortam değişkeninde (virgülle ayrılmış) kimliği olan kullanıcılar okuyabilir.
+// Belgeler tek tek okunmaz: Firestore count() toplama sorguları kullanılır (ucuz ve hızlı).
+// Kullanıcı sayıları Firebase Authentication'dan gelir (kayıt ve son oturum yenileme zamanı).
+// Kişisel veri (ad, e-posta, mesaj metni) döndürülmez; yalnızca sayılar.
+
+import { getAdmin } from './_lib/admin.js';
+
+const DAY = 86400000;
+const TZ_OFFSET = 3 * 3600000; // İstanbul: UTC+3, yaz saati yok
+export const SERIES_DAYS = 30;
+
+export function parseAdmins(raw) {
+  return new Set(String(raw || '').split(',').map(s => s.trim()).filter(s => /^[A-Za-z0-9_-]{6,128}$/.test(s)));
+}
+
+// İstanbul saatine göre son N günün gün başlangıçları (UTC ms), eskiden yeniye.
+export function dayStarts(now = Date.now(), days = SERIES_DAYS) {
+  const todayStart = Math.floor((now + TZ_OFFSET) / DAY) * DAY - TZ_OFFSET;
+  return Array.from({ length: days }, (_, i) => todayStart - (days - 1 - i) * DAY);
+}
+export function dayLabel(ms) {
+  return new Date(ms + TZ_OFFSET).toISOString().slice(0, 10);
+}
+
+async function count(q) {
+  const snap = await q.count().get();
+  return snap.data().count;
+}
+
+// Bir koleksiyonun günlük yeni belge sayıları (createdAt alanına göre).
+async function dailyCounts(db, Timestamp, path, starts) {
+  const col = db.collection(path);
+  return Promise.all(starts.map(start =>
+    count(col.where('createdAt', '>=', Timestamp.fromMillis(start)).where('createdAt', '<', Timestamp.fromMillis(start + DAY)))));
+}
+
+// Firebase Auth: toplam, günlük yeni kayıt, aktif kullanıcılar.
+export async function authStats(auth, starts, now = Date.now(), maxUsers = 20000) {
+  const daily = new Array(starts.length).fill(0);
+  let total = 0, active1 = 0, active7 = 0, active30 = 0, pageToken;
+  const first = starts[0], end = starts[starts.length - 1] + DAY;
+  do {
+    const page = await auth.listUsers(1000, pageToken);
+    for (const u of page.users) {
+      total++;
+      const created = Date.parse(u.metadata.creationTime || '') || 0;
+      if (created >= first && created < end) daily[Math.floor((created - first) / DAY)]++;
+      const seen = Math.max(Date.parse(u.metadata.lastRefreshTime || '') || 0, Date.parse(u.metadata.lastSignInTime || '') || 0);
+      if (now - seen < DAY) active1++;
+      if (now - seen < 7 * DAY) active7++;
+      if (now - seen < 30 * DAY) active30++;
+    }
+    pageToken = page.pageToken;
+  } while (pageToken && total < maxUsers);
+  return { total, daily, active1, active7, active30 };
+}
+
+export async function buildStats({ db, auth, Timestamp, now = Date.now() }) {
+  const starts = dayStarts(now);
+  // Plan zamanları İstanbul yerel saatiyle "YYYY-MM-DDTHH:MM" biçiminde saklanır.
+  const nowIso = new Date(now + TZ_OFFSET).toISOString().slice(0, 16);
+  const [
+    users, profiles, plans, upcomingPlans, interests, matches, chattedMatches, messages,
+    reviews, likes, reports, pushDevices,
+    plansDaily, matchesDaily, reviewsDaily
+  ] = await Promise.all([
+    auth ? authStats(auth, starts, now) : null,
+    count(db.collection('publicProfiles')),
+    count(db.collection('movieDates')),
+    count(db.collection('movieDates').where('when', '>=', nowIso)),
+    count(db.collectionGroup('interests')),
+    count(db.collection('matches')),
+    count(db.collection('matches').where('lastMessageAt', '>', Timestamp.fromMillis(0))),
+    count(db.collectionGroup('messages')),
+    count(db.collection('reviews')),
+    count(db.collectionGroup('likes')),
+    count(db.collection('reports')),
+    count(db.collectionGroup('fcmTokens')),
+    dailyCounts(db, Timestamp, 'movieDates', starts),
+    dailyCounts(db, Timestamp, 'matches', starts),
+    dailyCounts(db, Timestamp, 'reviews', starts)
+  ]);
+  const ratio = (a, b) => (b ? Math.round((a / b) * 100) / 100 : 0);
+  return {
+    generatedAt: new Date(now).toISOString(),
+    totals: {
+      users: users ? users.total : profiles, profiles, plans, upcomingPlans, interests, matches, chattedMatches,
+      messages, reviews, likes, reports, pushDevices
+    },
+    active: users ? { day: users.active1, week: users.active7, month: users.active30 } : null,
+    ratios: {
+      interestsPerPlan: ratio(interests, plans),
+      matchesPerPlan: ratio(matches, plans),
+      chattedMatchShare: ratio(chattedMatches, matches),
+      messagesPerChat: ratio(messages, chattedMatches)
+    },
+    series: {
+      days: starts.map(dayLabel),
+      users: users ? users.daily : null,
+      plans: plansDaily,
+      matches: matchesDaily,
+      reviews: reviewsDaily
+    }
+  };
+}
+
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'private, no-store');
+  if (req.method !== 'GET') return res.status(405).json({ error: 'method' });
+  const admin = getAdmin();
+  if (!admin) return res.status(503).json({ error: 'not_configured' });
+
+  const bearer = /^Bearer (.+)$/.exec(req.headers.authorization || '');
+  if (!bearer) return res.status(401).json({ error: 'auth' });
+  let uid;
+  try { uid = (await admin.auth.verifyIdToken(bearer[1])).uid; }
+  catch { return res.status(401).json({ error: 'auth' }); }
+
+  // Yetkisiz kişiye yalnızca kendi kimliği söylenir (yöneticiye eklenebilmesi için).
+  if (!parseAdmins(process.env.ADMIN_UIDS).has(uid)) return res.status(403).json({ error: 'forbidden', uid });
+
+  try {
+    const { Timestamp } = await import('firebase-admin/firestore');
+    const stats = await buildStats({ db: admin.db, auth: admin.auth, Timestamp });
+    return res.status(200).json(stats);
+  } catch (error) {
+    console.error('admin-stats failed', error?.code || error?.message);
+    return res.status(500).json({ error: 'server' });
+  }
+}
