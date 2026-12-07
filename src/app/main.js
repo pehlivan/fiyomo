@@ -50,24 +50,26 @@ function setMode(mode) {
   nameField.classList.toggle('auth-hidden', !signup);
   authName.required = signup;
   authPassword.autocomplete = signup ? 'new-password' : 'current-password';
-  authHeading.textContent = signup ? 'Create your FIYOMO account.' : 'Find your movie person.';
-  authDescription.textContent = signup ? 'Create an account and start planning your movie dates.' : 'Sign in to create movie dates and meet your movie person.';
-  authSubmit.textContent = signup ? 'Create account' : 'Sign in';
+  authHeading.textContent = signup ? 'FIYOMO hesabını oluştur.' : 'Film arkadaşını bul.';
+  authDescription.textContent = signup ? 'Hesap oluştur ve film planlarını paylaşmaya başla.' : 'Film planı oluşturmak ve eşleşmek için giriş yap.';
+  authSubmit.textContent = signup ? 'Hesap oluştur' : 'Giriş yap';
   setMessage('');
 }
 function friendlyError(error) {
   const messages = {
-    'auth/email-already-in-use': 'This email is already registered. Please sign in instead.',
-    'auth/invalid-email': 'Please enter a valid email address.',
-    'auth/weak-password': 'Please choose a stronger password (at least 6 characters).',
-    'auth/invalid-credential': 'Email or password is incorrect.',
-    'auth/user-not-found': 'No account was found with this email.',
-    'auth/wrong-password': 'The password is incorrect.',
-    'auth/popup-closed-by-user': 'The Google sign-in window was closed before completion.',
-    'auth/popup-blocked': 'Your browser blocked the pop-up. Allow pop-ups and try again.',
-    'auth/unauthorized-domain': 'This website domain is not authorized in Firebase Authentication settings.'
+    'auth/email-already-in-use': 'Bu e-posta zaten kayıtlı. Lütfen giriş yap.',
+    'auth/invalid-email': 'Lütfen geçerli bir e-posta adresi gir.',
+    'auth/weak-password': 'Lütfen daha güçlü bir şifre seç (en az 6 karakter).',
+    'auth/invalid-credential': 'E-posta veya şifre hatalı.',
+    'auth/user-not-found': 'Bu e-postayla kayıtlı bir hesap bulunamadı.',
+    'auth/wrong-password': 'Şifre hatalı.',
+    'auth/popup-closed-by-user': 'Google giriş penceresi tamamlanmadan kapatıldı.',
+    'auth/popup-blocked': 'Tarayıcın açılır pencereyi engelledi. İzin verip tekrar dene.',
+    'auth/unauthorized-domain': 'Bu alan adı Firebase Authentication ayarlarında yetkili değil.',
+    'auth/too-many-requests': 'Çok fazla deneme yapıldı. Lütfen biraz sonra tekrar dene.',
+    'auth/network-request-failed': 'Bağlantı hatası. İnternetini kontrol edip tekrar dene.'
   };
-  return messages[error.code] || 'Something went wrong. Please try again.';
+  return messages[error.code] || 'Bir şeyler ters gitti. Lütfen tekrar dene.';
 }
 function showSignedInUser(user) {
   window.fiyomoUser = user ? {
@@ -76,9 +78,9 @@ function showSignedInUser(user) {
     email: user.email || '',
     photoURL: user.photoURL || ''
   } : null;
-  const label = user.displayName || user.email || 'My account';
-  accountBtn.textContent = user.displayName ? user.displayName.trim().split(/\s+/).slice(0,2).map(x => x[0]).join('').toUpperCase() : (user.email || 'U').slice(0,1).toUpperCase();
-  accountBtn.title = label + ' · Account settings';
+  const label = user.displayName || user.email || 'Hesabım';
+  accountBtn.textContent = user.displayName ? user.displayName.trim().split(/\s+/).slice(0,2).map(x => x[0]).join('').toLocaleUpperCase('tr-TR') : (user.email || 'U').slice(0,1).toLocaleUpperCase('tr-TR');
+  accountBtn.title = label + ' · Profil';
   const accountPhoto = cssImageUrl(user.photoURL || '');
   accountBtn.style.backgroundImage = accountPhoto;
   accountBtn.style.backgroundSize = 'cover';
@@ -114,20 +116,20 @@ function splitCsv(value) {
   return value.split(',').map(x => x.trim()).filter(Boolean).slice(0, 20);
 }
 function setProfilePreview(name, photoURL) {
-  document.getElementById('profileNamePreview').textContent = name || 'FIYOMO Member';
+  document.getElementById('profileNamePreview').textContent = name || 'FIYOMO Üyesi';
   const preview = document.getElementById('profilePhotoPreview');
   if (photoURL && cssImageUrl(photoURL)) {
     const img = document.createElement('img');
     img.src = photoURL;
-    img.alt = 'Profile photo';
+    img.alt = 'Profil fotoğrafı';
     preview.replaceChildren(img);
   }
-  else preview.textContent = (name || 'F').trim().slice(0, 1).toUpperCase();
+  else preview.textContent = (name || 'F').trim().slice(0, 1).toLocaleUpperCase('tr-TR');
 }
 function fillProfileForm(data, user) {
   profileFields.name.value = data.displayName || user.displayName || '';
   profileFields.age.value = data.age || '';
-  profileFields.city.value = data.city || 'Istanbul';
+  profileFields.city.value = data.city || 'İstanbul';
   profileFields.district.value = data.district || '';
   profileFields.gender.value = data.gender || '';
   profileFields.languages.value = (data.languages || []).join(', ');
@@ -147,12 +149,12 @@ async function loadOrCreateProfile(user) {
   }
   const initialProfile = {
     uid: user.uid,
-    displayName: user.displayName || (user.email ? user.email.split('@')[0] : 'FIYOMO Member'),
+    displayName: user.displayName || (user.email ? user.email.split('@')[0] : 'FIYOMO Üyesi'),
     email: user.email || '',
     photoURL: user.photoURL || '',
     age: null,
     gender: '',
-    city: 'Istanbul',
+    city: 'İstanbul',
     district: '',
     bio: '',
     languages: [],
@@ -167,7 +169,7 @@ async function loadOrCreateProfile(user) {
     photoURL: initialProfile.photoURL,
     age: null,
     gender: '',
-    city: 'Istanbul',
+    city: 'İstanbul',
     district: '',
     bio: '',
     languages: [],
@@ -184,7 +186,7 @@ async function loadOrCreateProfile(user) {
   fillProfileForm(initialProfile, user);
   // First-time users are invited to complete their profile.
   profileModal.classList.add('show');
-  profileNotice('Welcome! Complete your profile to get started.', 'success');
+  profileNotice('Hoş geldin! Başlamak için profilini tamamla.', 'success');
 }
 
 accountBtn.addEventListener('click', () => {
@@ -211,17 +213,17 @@ profileModal.addEventListener('click', event => { if (event.target === profileMo
 profileForm.addEventListener('submit', async event => {
   event.preventDefault();
   const user = auth.currentUser;
-  if (!user) { profileNotice('Please sign in again to save your profile.', 'error'); return; }
+  if (!user) { profileNotice('Profilini kaydetmek için lütfen tekrar giriş yap.', 'error'); return; }
   const displayName = profileFields.name.value.trim();
   const ageRaw = profileFields.age.value.trim();
   const age = ageRaw ? Number(ageRaw) : null;
-  if (!displayName) { profileNotice('Please enter a display name.', 'error'); return; }
+  if (!displayName) { profileNotice('Lütfen bir görünen ad gir.', 'error'); return; }
   if (age !== null && (!Number.isInteger(age) || age < 18 || age > 99)) {
-    profileNotice('FIYOMO is for adults. Please enter an age between 18 and 99.', 'error'); return;
+    profileNotice('FIYOMO yetişkinler içindir. Lütfen 18 ile 99 arasında bir yaş gir.', 'error'); return;
   }
   const saveButton = document.getElementById('saveProfile');
   saveButton.disabled = true;
-  profileNotice('Saving your profile…');
+  profileNotice('Profilin kaydediliyor…');
   const profileData = {
     uid: user.uid,
     displayName,
@@ -229,7 +231,7 @@ profileForm.addEventListener('submit', async event => {
     photoURL: user.photoURL || '',
     age,
     gender: profileFields.gender.value,
-    city: profileFields.city.value.trim() || 'Istanbul',
+    city: profileFields.city.value.trim() || 'İstanbul',
     district: profileFields.district.value.trim(),
     languages: splitCsv(profileFields.languages.value),
     bio: profileFields.bio.value.trim(),
@@ -245,7 +247,7 @@ profileForm.addEventListener('submit', async event => {
       photoURL: user.photoURL || '',
       age,
       gender: profileFields.gender.value,
-      city: profileFields.city.value.trim() || 'Istanbul',
+      city: profileFields.city.value.trim() || 'İstanbul',
       district: profileFields.district.value.trim(),
       languages: splitCsv(profileFields.languages.value),
       bio: profileFields.bio.value.trim(),
@@ -261,19 +263,19 @@ profileForm.addEventListener('submit', async event => {
     currentProfile = { ...privateData, ...publicData };
     showSignedInUser({ ...user, displayName });
     setProfilePreview(displayName, user.photoURL);
-    profileNotice('Your profile has been saved.', 'success');
-    window.showFiyomoToast?.('Profile saved successfully.');
+    profileNotice('Profilin kaydedildi.', 'success');
+    window.showFiyomoToast?.('Profil kaydedildi.');
     setTimeout(closeProfile, 850);
   } catch (error) {
     console.error('FIYOMO profile save failed:', error);
-    profileNotice('Could not save your profile. Check Firestore security rules and try again.', 'error');
+    profileNotice('Profil kaydedilemedi. Lütfen tekrar dene.', 'error');
   } finally {
     saveButton.disabled = false;
   }
 });
 
 document.getElementById('profileSignOut').addEventListener('click', async () => {
-  try { await signOut(auth); closeProfile(); window.showFiyomoToast?.('You have signed out.'); }
+  try { await signOut(auth); closeProfile(); window.showFiyomoToast?.('Çıkış yaptın.'); }
   catch (error) { profileNotice(friendlyError(error), 'error'); }
 });
 
@@ -285,7 +287,7 @@ document.getElementById('signupTab').addEventListener('click', () => setMode('si
 
 googleButton.addEventListener('click', async () => {
   googleButton.disabled = true;
-  setMessage('Connecting to Google…');
+  setMessage('Google\'a bağlanılıyor…');
   try {
     await signInWithPopup(auth, googleProvider);
     closeAuth();
@@ -295,11 +297,11 @@ googleButton.addEventListener('click', async () => {
     document.querySelector('.auth-divider').classList.remove('auth-hidden');
     authForm.classList.remove('auth-hidden');
     signOutButton.classList.add('auth-hidden');
-    window.showFiyomoToast?.('Welcome to FIYOMO! You are signed in.');
+    window.showFiyomoToast?.('FIYOMO\'ya hoş geldin! Giriş yaptın.');
   } catch (error) {
-    // If the browser blocks the popup, retry Google sign-in with a full-page redirect.
+    // Tarayıcı açılır pencereyi engellerse tam sayfa yönlendirmeyle tekrar dene.
     if (error.code === 'auth/popup-blocked') {
-      setMessage('Opening Google sign-in…');
+      setMessage('Google girişi açılıyor…');
       try {
         await signInWithRedirect(auth, googleProvider);
         return;
@@ -317,7 +319,7 @@ googleButton.addEventListener('click', async () => {
 getRedirectResult(auth).then(result => {
   if (result && result.user) {
     closeAuth();
-    window.showFiyomoToast?.('Welcome to FIYOMO! You are signed in.');
+    window.showFiyomoToast?.('FIYOMO\'ya hoş geldin! Giriş yaptın.');
   }
 }).catch(error => {
   console.error('FIYOMO Google redirect sign-in failed:', error);
@@ -327,7 +329,7 @@ getRedirectResult(auth).then(result => {
 authForm.addEventListener('submit', async event => {
   event.preventDefault();
   authSubmit.disabled = true;
-  setMessage(authMode === 'signup' ? 'Creating your account…' : 'Signing you in…');
+  setMessage(authMode === 'signup' ? 'Hesabın oluşturuluyor…' : 'Giriş yapılıyor…');
   try {
     if (authMode === 'signup') {
       const credential = await createUserWithEmailAndPassword(auth, authEmail.value.trim(), authPassword.value);
@@ -338,7 +340,7 @@ authForm.addEventListener('submit', async event => {
     }
     closeAuth();
     authForm.reset();
-    window.showFiyomoToast?.(authMode === 'signup' ? 'Your FIYOMO account has been created.' : 'Welcome back to FIYOMO!');
+    window.showFiyomoToast?.(authMode === 'signup' ? 'FIYOMO hesabın oluşturuldu.' : 'Tekrar hoş geldin!');
   } catch (error) { setMessage(friendlyError(error), 'error'); }
   finally { authSubmit.disabled = false; }
 });
@@ -352,28 +354,50 @@ signOutButton.addEventListener('click', async () => {
     document.querySelector('.auth-divider').classList.remove('auth-hidden');
     authForm.classList.remove('auth-hidden');
     signOutButton.classList.add('auth-hidden');
-    window.showFiyomoToast?.('You have signed out.');
+    window.showFiyomoToast?.('Çıkış yaptın.');
   } catch (error) { setMessage(friendlyError(error), 'error'); }
 });
 
 
-// Shared Movie Dates: every signed-in user reads the same Firestore feed.
+// Ortak film planları: giriş yapmış herkes aynı Firestore akışını okur.
 let stopInvitesListener = null;
-let stopMatchesListener = null;
 let liveInvites = [];
 const matchesModal = document.getElementById('matchesModal');
 const matchesContent = document.getElementById('matchesContent');
 
 function inviteTypeLabel(kind) {
-  return ({ tickets: 'Two tickets', popcorn: 'Popcorn date', looking: 'Movie date', spontaneous: 'Spontaneous' })[kind] || 'Movie date';
+  return ({ tickets: 'İki bilet', popcorn: 'Patlamış mısır', looking: 'Film arkadaşı', spontaneous: 'Spontane' })[kind] || 'Film planı';
+}
+function defaultInviteMessage(kind) {
+  return kind === 'popcorn' ? 'Paylaşacak patlamış mısırım var. Gelmek ister misin?'
+    : kind === 'tickets' ? 'İki biletim var. Benimle gelmek ister misin?'
+    : 'İyi bir filmi birlikte izleyecek birini arıyorum.';
 }
 function initials(name) {
-  return String(name || 'F').trim().split(/\s+/).slice(0,2).map(x => x[0]).join('').toUpperCase();
+  return String(name || 'F').trim().split(/\s+/).slice(0,2).map(x => x[0]).join('').toLocaleUpperCase('tr-TR');
 }
+function emptyState(text) {
+  const el = document.createElement('div');
+  el.className = 'empty-state';
+  el.textContent = text;
+  return el;
+}
+function isUpcoming(item) {
+  return item.status === 'open' && item.when && new Date(item.when).getTime() > Date.now() - 60 * 60 * 1000;
+}
+// Haritadaki sinema baloncuğu, o sinemadaki açık plan sayısını buradan okur.
+window.fiyomoOpenInvitesAt = cinemaName => liveInvites.filter(item => isUpcoming(item) && item.cinema === cinemaName).length;
+
+// Kullanıcının bu plana ilgisi: yalnızca 'pending' veya 'accepted' aktif sayılır.
+function interestState(item) {
+  const s = item.myInterest?.status;
+  return s === 'pending' || s === 'accepted' ? s : null;
+}
+
 function renderSharedInvites() {
   dateCards.replaceChildren();
   const user = auth.currentUser;
-  const visible = liveInvites.filter(item => item.status === 'open' && item.when && new Date(item.when).getTime() > Date.now() - 60 * 60 * 1000);
+  const visible = liveInvites.filter(isUpcoming);
   visible.sort((a,b) => new Date(a.when) - new Date(b.when));
   visible.forEach(item => {
     const own = !!user && item.ownerUid === user.uid;
@@ -385,9 +409,11 @@ function renderSharedInvites() {
     poster.style.backgroundImage = 'linear-gradient(0deg,#171525aa,#17152522),linear-gradient(135deg,#FF5C5C,#1A1A2E)';
     const when = new Date(item.when);
     const today = when.toDateString() === new Date().toDateString();
+    card.dataset.tonight = today ? '1' : '0';
     const time = document.createElement('span');
     time.className = 'posterlabel';
-    time.textContent = (today ? 'TONIGHT · ' : when.toLocaleDateString([], {weekday:'short'}).toUpperCase()+' · ') + when.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+    const dayLabel = today ? (when.getHours() >= 17 ? 'BU AKŞAM' : 'BUGÜN') : when.toLocaleDateString('tr-TR', { weekday: 'short', day: 'numeric', month: 'short' }).toLocaleUpperCase('tr-TR');
+    time.textContent = `${dayLabel} · ${when.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`;
     poster.append(time);
 
     const details = document.createElement('div');
@@ -399,17 +425,17 @@ function renderSharedInvites() {
     tag.textContent = inviteTypeLabel(item.kind);
     const cinemaMeta = document.createElement('span');
     cinemaMeta.className = 'distance';
-    cinemaMeta.textContent = item.city || 'Istanbul';
+    cinemaMeta.textContent = (item.city || 'İstanbul').replace(/^Istanbul$/, 'İstanbul');
     meta.append(tag, cinemaMeta);
 
     const title = document.createElement('h3');
-    title.textContent = item.movie || 'Movie date';
+    title.textContent = item.movie || 'Film planı';
     const sub = document.createElement('p');
     sub.className = 'sub';
-    sub.textContent = item.cinema || 'Cinema to be decided';
+    sub.textContent = item.cinema || 'Sinema belli değil';
     const inviteText = document.createElement('p');
     inviteText.className = 'invite';
-    inviteText.textContent = item.message || (item.kind === 'popcorn' ? 'I have popcorn to share. Want to join?' : item.kind === 'tickets' ? 'I have two tickets. Want to come with me?' : 'Looking for someone to enjoy a great movie together.');
+    inviteText.textContent = defaultInviteMessage(item.kind);
 
     const bottom = document.createElement('div');
     bottom.className = 'cardbottom';
@@ -425,26 +451,30 @@ function renderSharedInvites() {
       avatar.textContent = '';
     }
     const hostName = document.createElement('span');
-    hostName.textContent = item.authorName || 'FIYOMO Member';
+    hostName.textContent = own ? 'Senin planın' : (item.authorName || 'FIYOMO Üyesi');
     host.append(avatar, hostName);
 
     const actions = document.createElement('div');
     actions.className = 'shared-date-actions';
     const interestCount = document.createElement('span');
     interestCount.className = 'interest-count';
-    interestCount.textContent = `${item.interestCount || 0} interested`;
+    interestCount.textContent = `${item.interestCount || 0} ilgilenen`;
     actions.append(interestCount);
     const action = document.createElement('button');
     action.className = 'join';
     action.type = 'button';
     if (own) {
-      action.textContent = 'View interests';
+      action.textContent = 'İlgilenenleri gör';
       action.onclick = () => openInviteInterests(item);
     } else {
-      action.textContent = item.myInterest ? (item.myInterest.status === 'accepted' ? 'Matched ✓' : 'Interested ✓') : "I'm interested";
-      action.disabled = item.myInterest?.status === 'accepted';
-      if (item.myInterest?.status === 'pending') action.classList.add('is-interested');
-      action.onclick = () => toggleInviteInterest(item);
+      const state = interestState(item);
+      action.textContent = state === 'accepted' ? 'Eşleştiniz ✓' : state === 'pending' ? 'İlgileniyorsun ✓' : 'İlgileniyorum';
+      action.disabled = state === 'accepted';
+      if (state === 'pending') {
+        action.classList.add('is-interested');
+        action.title = 'İlgini geri çekmek için tıkla';
+      }
+      action.onclick = () => toggleInviteInterest(item, action);
     }
     actions.append(action);
     bottom.append(host, actions);
@@ -452,13 +482,11 @@ function renderSharedInvites() {
     card.append(poster, details);
     dateCards.append(card);
   });
-  document.getElementById('inviteCount').textContent = `${visible.length} open invites`;
+  document.getElementById('inviteCount').textContent = `${visible.length} açık plan`;
   if (!visible.length) {
-    const empty = document.createElement('div');
-    empty.className = 'empty-state';
-    empty.textContent = user ? 'No open movie dates yet. Be the first to create one!' : 'Sign in to explore movie invites from the FIYOMO community.';
-    dateCards.append(empty);
+    dateCards.append(emptyState(user ? 'Henüz açık plan yok. İlk planı sen oluştur!' : 'Topluluğun film planlarını görmek için giriş yap.'));
   }
+  window.fiyomoApplyDateFilter?.();
 }
 
 async function loadMyInterest(invite) {
@@ -469,54 +497,83 @@ async function loadMyInterest(invite) {
     return snap.exists() ? snap.data() : null;
   } catch (e) { console.warn('Could not load invite interest', e); return null; }
 }
+
+// İlgi sayısı: kurallar gereği plan belgesini yalnızca sahibi güncelleyebilir.
+// Bu yüzden sahibi uygulamayı açtığında bekleyen ilgiler sayılır ve
+// plan belgesindeki interestCount gerekirse düzeltilir.
+async function syncOwnInterestCount(invite) {
+  const user = auth.currentUser;
+  if (!user || invite.ownerUid !== user.uid || !isUpcoming(invite)) return;
+  try {
+    const snap = await getDocs(collection(db,'movieDates',invite.id,'interests'));
+    const pending = snap.docs.filter(d => d.data().status === 'pending').length;
+    if (pending !== (invite.interestCount || 0)) {
+      await updateDoc(doc(db,'movieDates',invite.id), { interestCount: pending });
+    }
+  } catch (e) { console.warn('Could not sync interest count', e); }
+}
+
 async function refreshInviteInterestStates() {
   const user = auth.currentUser;
   if (!user) return;
-  const enriched = await Promise.all(liveInvites.map(async item => ({...item, myInterest: await loadMyInterest(item)})));
-  // Do not overwrite a newer snapshot with a stale async result.
-  if (auth.currentUser?.uid === user.uid) {
+  const snapshot = liveInvites;
+  const enriched = await Promise.all(snapshot.map(async item => ({...item, myInterest: await loadMyInterest(item)})));
+  // Daha yeni bir akış geldiyse eski sonucu yazma.
+  if (auth.currentUser?.uid === user.uid && liveInvites === snapshot) {
     liveInvites = enriched;
     renderSharedInvites();
   }
+  snapshot.forEach(item => syncOwnInterestCount(item));
 }
-async function toggleInviteInterest(item) {
+
+async function toggleInviteInterest(item, button) {
   const user = auth.currentUser;
   if (!user) { window.dispatchEvent(new Event('fiyomoAuthRequired')); return; }
-  if (item.ownerUid === user.uid) { showToast('This is your own invite.'); return; }
+  if (item.ownerUid === user.uid) { showToast('Bu senin kendi planın.'); return; }
   const interestRef = doc(db,'movieDates',item.id,'interests',user.uid);
+  if (button) button.disabled = true;
   try {
     const existing = await getDoc(interestRef);
-    if (existing.exists() && existing.data().status !== 'withdrawn') {
+    const status = existing.exists() ? existing.data().status : null;
+    if (status === 'accepted') {
+      item.myInterest = existing.data();
+      showToast('Bu planla zaten eşleştiniz.');
+    } else if (status === 'pending') {
       await updateDoc(interestRef,{status:'withdrawn',updatedAt:serverTimestamp()});
-      
-      showToast('Your interest was withdrawn.');
+      item.myInterest = { ...existing.data(), status: 'withdrawn' };
+      showToast('İlgini geri çektin.');
     } else {
+      const profile = currentProfile || {};
       await setDoc(interestRef,{
         userUid:user.uid,
-        displayName:user.displayName || user.email?.split('@')[0] || 'FIYOMO Member',
+        displayName:(profile.displayName || user.displayName || user.email?.split('@')[0] || 'FIYOMO Üyesi').slice(0, 80),
         photoURL:user.photoURL || '',
         status:'pending',
         createdAt:serverTimestamp(),
         updatedAt:serverTimestamp()
       });
-      
-      showToast('Interest sent to the invite owner!');
+      item.myInterest = { status: 'pending' };
+      showToast('İlgin plan sahibine iletildi!');
     }
   } catch(error) {
     console.error('Invite interest error:',error);
-    showToast('Could not send interest. Please check Firestore Rules.');
+    showToast('İşlem yapılamadı. Lütfen tekrar dene.');
+  } finally {
+    // Kartı hemen güncelle; plan belgesi değişmediği için akış kendiliğinden yenilenmez.
+    liveInvites = liveInvites.map(x => x.id === item.id ? { ...x, myInterest: item.myInterest } : x);
+    renderSharedInvites();
   }
 }
+
 async function openInviteInterests(invite) {
-  matchesContent.replaceChildren();
-  matchesContent.innerHTML = '<div class="empty-state">Loading interests…</div>';
+  matchesContent.replaceChildren(emptyState('İlgilenenler yükleniyor…'));
   matchesModal.classList.add('show');
   try {
     const snap = await getDocs(collection(db,'movieDates',invite.id,'interests'));
     matchesContent.replaceChildren();
     const pending = snap.docs.filter(d => d.data().status === 'pending');
     if (!pending.length) {
-      matchesContent.innerHTML = '<div class="empty-state">No pending interests yet. We will show new people here.</div>';
+      matchesContent.append(emptyState('Henüz bekleyen ilgi yok. Yeni ilgilenenler burada görünecek.'));
       return;
     }
     pending.forEach(d => {
@@ -529,13 +586,13 @@ async function openInviteInterests(invite) {
       avatar.className = 'miniavatar';
       avatar.textContent = initials(person.displayName);
       const label = document.createElement('strong');
-      label.textContent = person.displayName || 'FIYOMO Member';
+      label.textContent = person.displayName || 'FIYOMO Üyesi';
       who.append(avatar,label);
       const buttons = document.createElement('div');
       buttons.className = 'match-actions';
       const accept = document.createElement('button');
       accept.className = 'match-accept';
-      accept.textContent = 'Accept';
+      accept.textContent = 'Kabul et';
       accept.onclick = async () => {
         accept.disabled = true;
         try {
@@ -545,18 +602,19 @@ async function openInviteInterests(invite) {
             inviteId:invite.id,
             hostUid:invite.ownerUid,
             participantUids:[invite.ownerUid,d.id],
-            participantNames:[invite.authorName || 'FIYOMO Member',person.displayName || 'FIYOMO Member'],
+            participantNames:[invite.authorName || 'FIYOMO Üyesi',person.displayName],
             movie:invite.movie,
             cinema:invite.cinema,
             when:invite.when,
             status:'matched',
             createdAt:serverTimestamp()
           });
-          showToast(`You matched with ${person.displayName || 'a FIYOMO member'}!`);
+          showToast(`${person.displayName || 'Bir FIYOMO üyesi'} ile eşleştin!`);
+          syncOwnInterestCount(invite);
           openMatches();
         } catch(error) {
           console.error('Accept interest failed:',error);
-          showToast('Could not accept. Please check Firestore Rules.');
+          showToast('Kabul edilemedi. Lütfen tekrar dene.');
           accept.disabled = false;
         }
       };
@@ -566,19 +624,20 @@ async function openInviteInterests(invite) {
     });
   } catch(error) {
     console.error('Loading invite interests failed:',error);
-    matchesContent.innerHTML = '<div class="empty-state">Could not load interests. Check Firestore Rules.</div>';
+    matchesContent.replaceChildren(emptyState('İlgilenenler yüklenemedi. Lütfen tekrar dene.'));
   }
 }
+
 async function openMatches() {
   matchesModal.classList.add('show');
-  matchesContent.innerHTML = '<div class="empty-state">Loading your matches…</div>';
+  matchesContent.replaceChildren(emptyState('Eşleşmelerin yükleniyor…'));
   const user = auth.currentUser;
-  if (!user) { matchesContent.innerHTML = '<div class="empty-state">Sign in to see your matches.</div>'; return; }
+  if (!user) { matchesContent.replaceChildren(emptyState('Eşleşmelerini görmek için giriş yap.')); return; }
   try {
     const snap = await getDocs(query(collection(db,'matches'),where('participantUids','array-contains',user.uid)));
     matchesContent.replaceChildren();
     if (snap.empty) {
-      matchesContent.innerHTML = '<div class="empty-state">No matches yet. Send interest to a movie invite or accept someone who is interested in yours.</div>';
+      matchesContent.append(emptyState('Henüz eşleşmen yok. Bir plana ilgi gönder ya da planına ilgi gösteren birini kabul et.'));
       return;
     }
     snap.forEach(d => {
@@ -592,12 +651,13 @@ async function openMatches() {
       avatar.textContent = '🍿';
       const label = document.createElement('div');
       const title = document.createElement('strong');
-      title.textContent = m.movie || 'Movie date match';
+      title.textContent = m.movie || 'Film eşleşmesi';
       const sub = document.createElement('div');
       sub.className = 'profile-help';
       sub.style.margin = '3px 0 0';
       const other = (m.participantNames || []).filter((n,i)=>m.participantUids[i] !== user.uid);
-      sub.textContent = `${other.join(', ') || 'FIYOMO member'} · ${m.cinema || 'Cinema to be decided'}`;
+      const whenText = m.when ? new Date(m.when).toLocaleString('tr-TR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+      sub.textContent = [other.join(', ') || 'FIYOMO üyesi', m.cinema || 'Sinema belli değil', whenText].filter(Boolean).join(' · ');
       label.append(title,sub);
       info.append(avatar,label);
       row.append(info);
@@ -605,36 +665,40 @@ async function openMatches() {
     });
   } catch(error) {
     console.error('Matches load failed:',error);
-    matchesContent.innerHTML = '<div class="empty-state">Could not load matches. Check Firestore Rules.</div>';
+    matchesContent.replaceChildren(emptyState('Eşleşmeler yüklenemedi. Lütfen tekrar dene.'));
   }
 }
 document.getElementById('navMatches').onclick = e => { e.preventDefault(); openMatches(); };
 document.getElementById('mobileMatches').onclick = e => { e.preventDefault(); openMatches(); };
+document.getElementById('mobileProfile').onclick = e => { e.preventDefault(); accountBtn.click(); };
 document.getElementById('closeMatches').onclick = () => matchesModal.classList.remove('show');
 matchesModal.addEventListener('click',e=>{if(e.target===matchesModal)matchesModal.classList.remove('show');});
 
 async function publishSharedInvite() {
   if (!auth.currentUser) { window.dispatchEvent(new Event('fiyomoAuthRequired')); return; }
-  if (!dateMovie.value.trim() || !dateCinema.value.trim() || !dateWhen.value) {
-    showToast('Please complete the movie, cinema and date fields.');
+  if (!dateMovie.value.trim() || !dateCinema.value || !dateWhen.value) {
+    showToast('Lütfen film, sinema ve tarih alanlarını doldur.');
     return;
   }
   const when = new Date(dateWhen.value);
-  if (when.getTime() < Date.now() - 60000) { showToast('Please choose an upcoming date and time.'); return; }
+  if (when.getTime() < Date.now() - 60000) { showToast('Lütfen ileri bir tarih ve saat seç.'); return; }
   const user = auth.currentUser;
-  const profileSnap = await getDoc(doc(db,'users',user.uid)).catch(()=>null);
-  const profile = profileSnap?.exists() ? profileSnap.data() : {};
+  // Görünen ad, fotoğraf ve şehir herkese açık profilden okunur (users belgesinde yalnızca e-posta var).
+  const profileSnap = await getDoc(doc(db,'publicProfiles',user.uid)).catch(()=>null);
+  const profile = profileSnap?.exists() ? profileSnap.data() : (currentProfile || {});
+  const publishBtn = document.getElementById('publish');
+  publishBtn.disabled = true;
   try {
     await addDoc(collection(db,'movieDates'),{
       ownerUid:user.uid,
-      authorName:profile.displayName || user.displayName || user.email?.split('@')[0] || 'FIYOMO Member',
+      authorName:profile.displayName || user.displayName || user.email?.split('@')[0] || 'FIYOMO Üyesi',
       authorPhoto:profile.photoURL || user.photoURL || '',
-      city:profile.city || 'Istanbul',
+      city:profile.city || 'İstanbul',
       kind:kindSelect.value,
       movie:dateMovie.value.trim(),
-      cinema:dateCinema.value.trim(),
+      cinema:dateCinema.value,
       when:when.toISOString(),
-      message:kindSelect.value === 'popcorn' ? 'I have popcorn to share. Want to join?' : kindSelect.value === 'tickets' ? 'I have two tickets. Want to come with me?' : 'Looking for someone to enjoy a great movie together.',
+      message:defaultInviteMessage(kindSelect.value),
       interestCount:0,
       status:'open',
       createdAt:serverTimestamp()
@@ -643,27 +707,30 @@ async function publishSharedInvite() {
     dateMovie.value='';
     dateCinema.value='';
     dateWhen.value='';
-    showToast('Your movie invite is now shared with the FIYOMO community!');
+    showToast('Film planın FIYOMO topluluğuyla paylaşıldı!');
   } catch(error) {
     console.error('Publishing movie date failed:',error);
-    showToast('Could not publish. Check Firestore Rules and try again.');
+    showToast('Plan yayınlanamadı. Lütfen tekrar dene.');
+  } finally {
+    publishBtn.disabled = false;
   }
 }
 document.getElementById('publish').onclick = publishSharedInvite;
 
 function startSharedFeed() {
   if (stopInvitesListener) stopInvitesListener();
-  if (stopMatchesListener) stopMatchesListener();
   liveInvites = [];
   if (!auth.currentUser) { renderSharedInvites(); return; }
   const q = query(collection(db,'movieDates'),orderBy('createdAt','desc'));
   stopInvitesListener = onSnapshot(q, async snap => {
-    liveInvites = snap.docs.map(d=>({id:d.id,...d.data()}));
-    await refreshInviteInterestStates();
+    // Önceki ilgi durumunu koru; yeni durum gelene kadar kart titremesin.
+    const previous = new Map(liveInvites.map(x => [x.id, x.myInterest]));
+    liveInvites = snap.docs.map(d=>({id:d.id,...d.data(),myInterest:previous.get(d.id)}));
     renderSharedInvites();
+    await refreshInviteInterestStates();
   }, error => {
     console.error('Movie date feed error:',error);
-    showToast('Could not load shared invites. Check Firestore Rules.');
+    showToast('Film planları yüklenemedi. Lütfen sayfayı yenile.');
   });
 }
 
@@ -677,7 +744,7 @@ onAuthStateChanged(auth, async user => {
       await loadOrCreateProfile(user);
     } catch (error) {
       console.error('FIYOMO profile load failed:', error);
-      window.showFiyomoToast?.('Signed in, but profile data could not load. Check Firestore rules.');
+      window.showFiyomoToast?.('Giriş yapıldı ama profil bilgileri yüklenemedi.');
     }
   } else {
     currentProfile = null;
@@ -686,8 +753,8 @@ onAuthStateChanged(auth, async user => {
     renderSharedInvites();
     window.fiyomoUser = null;
     window.dispatchEvent(new Event('fiyomoUserChanged'));
-    accountBtn.textContent = 'MC';
-    accountBtn.title = 'Sign in or create an account';
+    accountBtn.textContent = '👤';
+    accountBtn.title = 'Giriş yap veya hesap oluştur';
     accountBtn.style.backgroundImage = '';
     accountBtn.style.color = 'white';
   }

@@ -1,0 +1,132 @@
+{
+ "source": "OpenStreetMap contributors (ODbL)",
+ "fetchedAt": "2026-12-07",
+ "cinemas": [
+  {
+   "id": "osm-node-5665713222",
+   "name": "Atlas",
+   "district": "",
+   "lat": 41.03418,
+   "lon": 28.97917
+  },
+  {
+   "id": "osm-node-14451903876",
+   "name": "Beyoğlu Cinemajestic",
+   "district": "",
+   "lat": 41.03424,
+   "lon": 28.97995
+  },
+  {
+   "id": "osm-node-3785285730",
+   "name": "Cine Majestic",
+   "district": "",
+   "lat": 41.03432,
+   "lon": 28.98007
+  },
+  {
+   "id": "osm-node-4053855696",
+   "name": "Cinema Pink",
+   "district": "",
+   "lat": 41.07577,
+   "lon": 29.01226
+  },
+  {
+   "id": "osm-node-4053860157",
+   "name": "Cinema Pink",
+   "district": "",
+   "lat": 41.07727,
+   "lon": 29.02732
+  },
+  {
+   "id": "osm-node-6754172889",
+   "name": "Cinemarine",
+   "district": "",
+   "lat": 41.04783,
+   "lon": 28.80923
+  },
+  {
+   "id": "osm-node-12307405302",
+   "name": "Cinematica",
+   "district": "Ataşehir",
+   "lat": 40.99348,
+   "lon": 29.11993
+  },
+  {
+   "id": "osm-node-6089536350",
+   "name": "Cinemaximum",
+   "district": "",
+   "lat": 40.99731,
+   "lon": 29.09964
+  },
+  {
+   "id": "osm-node-11577256269",
+   "name": "Cinetech",
+   "district": "",
+   "lat": 41.00447,
+   "lon": 28.68994
+  },
+  {
+   "id": "osm-node-4580155456",
+   "name": "cinetime",
+   "district": "",
+   "lat": 41.07731,
+   "lon": 29.00992
+  },
+  {
+   "id": "osm-node-6139099428",
+   "name": "CineVIP",
+   "district": "",
+   "lat": 40.99611,
+   "lon": 28.86466
+  },
+  {
+   "id": "osm-node-2446513062",
+   "name": "Kadıköy Sineması",
+   "district": "Kadıköy",
+   "lat": 40.98844,
+   "lon": 29.02885
+  },
+  {
+   "id": "osm-node-1909210980",
+   "name": "Movieplex",
+   "district": "",
+   "lat": 41.00829,
+   "lon": 28.97128
+  },
+  {
+   "id": "osm-node-6387281157",
+   "name": "Pendik Oscar Sineması",
+   "district": "Pendik",
+   "lat": 40.87898,
+   "lon": 29.229
+  },
+  {
+   "id": "osm-node-14175320513",
+   "name": "Pink",
+   "district": "",
+   "lat": 41.03523,
+   "lon": 28.98008
+  },
+  {
+   "id": "osm-way-1087432624",
+   "name": "Sinematek",
+   "district": "Kadıköy",
+   "lat": 40.98648,
+   "lon": 29.03268
+  },
+  {
+   "id": "osm-node-6098354643",
+   "name": "Spectrum Cineplex",
+   "district": "Üsküdar",
+   "lat": 41.02089,
+   "lon": 29.0402
+  },
+  {
+   "id": "osm-node-11337126253",
+   "name": "World Cinezone Marmara Forum",
+   "district": "",
+   "lat": 40.99738,
+   "lon": 28.88543
+  }
+ ]
+}

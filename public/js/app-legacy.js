@@ -1,5 +1,5 @@
 
-// All 29 real Paribu Cineverse venues in Istanbul (Anadolu & Avrupa)
+// İstanbul'daki 29 Paribu Cineverse salonu (Anadolu ve Avrupa yakası)
 const PARIBU_ISTANBUL = [
   // Anadolu Yakası (12)
   { id:'pc-akasya', name:'Paribu Cineverse Akasya', district:'Acıbadem · Üsküdar', side:'anadolu', lat:41.0022, lon:29.0548 },
@@ -34,7 +34,7 @@ const PARIBU_ISTANBUL = [
   { id:'pc-avlu34', name:'Paribu Cineverse Avlu 34', district:'Merkez · Arnavutköy', side:'avrupa', lat:41.1844, lon:28.7418 }
 ];
 
-// Toast & Modal Controls
+// Bildirim (toast) ve plan oluşturma penceresi
 const modal = document.getElementById('modal');
 const toast = document.getElementById('toast');
 let toastTimer = null;
@@ -45,6 +45,7 @@ function showToast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.remove('show'), 2900);
 }
+window.showFiyomoToast = showToast;
 
 function setDefaultDateTime() {
   const dt = new Date(Date.now() + 2 * 3600 * 1000);
@@ -68,35 +69,35 @@ document.getElementById('mobileCreate').onclick = e => { e.preventDefault(); ope
 document.getElementById('closeModal').onclick = closeModal;
 modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
 
-// Account button is managed by Firebase Authentication below.
-document.getElementById('navMatches').onclick = e => { e.preventDefault(); showToast('Matches inbox opens when someone accepts your movie invite.'); };
-document.getElementById('mobileMatches').onclick = e => { e.preventDefault(); showToast('Matches inbox opens when someone accepts your movie invite.'); };
+// Hesap butonu ve Eşleşmeler aşağıdaki Firebase modülünde yönetilir.
 
-// Populate Datalist with all 29 Paribu Cineverse cinemas
-const datalist = document.getElementById('istanbulCinemasList');
-PARIBU_ISTANBUL.forEach(c => {
-  const opt = document.createElement('option');
-  opt.value = c.name;
-  datalist.append(opt);
-});
-
-// Shared Movie Dates are managed through Firestore in the Firebase module below.
-// Remove old hard-coded pilot cards: only live Firestore invites are shown.
+// Sinema seçimi: elle yazılmaz, listeden seçilir.
 const dateMovie = document.getElementById('dateMovie');
 const dateCinema = document.getElementById('dateCinema');
 const dateWhen = document.getElementById('dateWhen');
 const dateCards = document.getElementById('dateCards');
 const kindSelect = document.getElementById('kind');
-dateCards.querySelectorAll('.datecard').forEach(card => card.remove());
-document.getElementById('inviteCount').textContent = '0 open invites';
 
-// Interactive Leaflet Map for Istanbul + Paribu Cineverse + OSM Overpass Merge
+const paribuGroup = document.createElement('optgroup');
+paribuGroup.label = 'Paribu Cineverse';
+PARIBU_ISTANBUL.forEach(c => paribuGroup.append(new Option(`${c.name.replace('Paribu Cineverse ', '')} · ${c.district}`, c.name)));
+const otherGroup = document.createElement('optgroup');
+otherGroup.label = 'Diğer sinemalar';
+dateCinema.append(paribuGroup, otherGroup);
+
+function ensureCinemaOption(name) {
+  if (![...dateCinema.options].some(o => o.value === name)) otherGroup.append(new Option(name, name));
+}
+
+document.getElementById('inviteCount').textContent = '0 açık plan';
+
+// İstanbul haritası: Paribu Cineverse + OpenStreetMap sinemaları
 const statusEl = document.getElementById('mapStatus');
 const countEl = document.getElementById('cinemaCount');
 const ISTANBUL_CENTER = [41.015, 28.995];
 
 const map = L.map('liveMap', { scrollWheelZoom: false }).setView(ISTANBUL_CENTER, 11);
-const tileAttribution = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
+const tileAttribution = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> katkıcıları';
 const transparentTile = 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
 
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -139,7 +140,7 @@ function setStatus(text) {
 function escapeHtml(v) {
   return String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-// Returns a CSS url() value for an https image address, or '' for anything else.
+// Yalnızca https görsel adresleri için CSS url() değeri döndürür; diğerleri için ''.
 function cssImageUrl(v) {
   try {
     const u = new URL(String(v));
@@ -147,6 +148,7 @@ function cssImageUrl(v) {
   } catch { return ''; }
 }
 
+// Check-in şimdilik yalnızca bu tarayıcıda tutulur (beta).
 const betaCheckinKey = 'fiyomo_istanbul_checkins_v1';
 function getBetaCheckins() {
   try { return JSON.parse(localStorage.getItem(betaCheckinKey) || '[]'); } catch { return []; }
@@ -154,25 +156,27 @@ function getBetaCheckins() {
 function isCheckedIn(id) {
   return getBetaCheckins().includes(id);
 }
+function checkinLabel(active) {
+  return active ? '✓ Buradayım · Çıkış yap' : 'Buradayım · Check-in';
+}
 
 window.fiyomoToggleCheckin = id => {
   if (!window.fiyomoSignedIn) { window.dispatchEvent(new Event('fiyomoAuthRequired')); return; }
   const items = getBetaCheckins();
   const next = items.includes(id) ? items.filter(x => x !== id) : [...items, id];
   try { localStorage.setItem(betaCheckinKey, JSON.stringify(next)); } catch (e) {}
-  const count = document.getElementById(`popupCheckin-${id}`);
-  if (count) count.textContent = next.includes(id) ? '1' : '0';
   const btn = document.querySelector('.leaflet-popup .popup-checkin');
   if (btn) {
     const active = next.includes(id);
     btn.classList.toggle('active', active);
-    btn.textContent = active ? '✓ I’m here · Check out' : 'I’m here · Check in';
+    btn.textContent = checkinLabel(active);
   }
-  showToast(next.includes(id) ? 'You checked in at this cinema!' : 'Your check-in was removed.');
+  showToast(next.includes(id) ? 'Bu sinemada check-in yaptın!' : 'Check-in kaldırıldı.');
 };
 
 window.fiyomoPlanHere = cinemaName => {
   map.closePopup();
+  ensureCinemaOption(cinemaName);
   dateCinema.value = cinemaName;
   openModal();
 };
@@ -183,7 +187,7 @@ function renderCinemas() {
 
   if (activeMapFilter === 'all') {
     osmCinemas.forEach(o => {
-      // Deduplicate OSM cinemas within ~400m of permanent Paribu pins
+      // Paribu noktalarına ~400 m yakın OSM kayıtları tekrar gösterilmez
       const dup = list.some(p => Math.abs(p.lat - o.lat) < 0.004 && Math.abs(p.lon - o.lon) < 0.004);
       if (!dup) list.push(o);
     });
@@ -203,59 +207,49 @@ function renderCinemas() {
       <div class="cinema-popup">
         ${c.isParibu ? '<span class="paribu-tag">★ PARİBU CİNEVERSE</span>' : ''}
         <strong>${escapeHtml(c.name)}</strong>
-        <div class="popup-sub">${escapeHtml(c.district || 'Istanbul')}</div>
+        <div class="popup-sub">${escapeHtml(c.district || 'İstanbul')}</div>
         <div class="popup-stats">
-          <div class="popup-stat"><b>${c.isParibu ? '3' : '1'}</b><span>Online now · beta</span></div>
-          <div class="popup-stat"><b id="popupCheckin-${escapeHtml(c.id)}">${isCheckedIn(c.id) ? 1 : 0}</b><span>Checked in</span></div>
+          <div class="popup-stat"><b class="popup-open-count">0</b><span>Açık plan</span></div>
         </div>
         <div class="popup-actions">
-          <button class="popup-checkin ${isCheckedIn(c.id) ? 'active' : ''}" type="button">${isCheckedIn(c.id) ? '✓ I’m here · Check out' : 'I’m here · Check in'}</button>
-          <button class="popup-plan" type="button">＋ Create movie date here</button>
+          <button class="popup-checkin ${isCheckedIn(c.id) ? 'active' : ''}" type="button">${checkinLabel(isCheckedIn(c.id))}</button>
+          <button class="popup-plan" type="button">＋ Burada plan oluştur</button>
         </div>
       </div>`, { minWidth: 245 });
-    // Wire the buttons in code, not inline onclick: cinema names come from OpenStreetMap
-    // (editable by anyone) and must never be parsed as JavaScript.
+    // Butonlar kodla bağlanır, satır içi onclick ile değil: sinema adları OpenStreetMap'ten
+    // gelir (herkes düzenleyebilir) ve asla JavaScript olarak yorumlanmamalıdır.
     marker.on('popupopen', ev => {
       const el = ev.popup.getElement();
       if (!el) return;
       const checkinBtn = el.querySelector('.popup-checkin');
       const planBtn = el.querySelector('.popup-plan');
+      const openCount = el.querySelector('.popup-open-count');
       if (checkinBtn) checkinBtn.onclick = () => window.fiyomoToggleCheckin(c.id);
       if (planBtn) planBtn.onclick = () => window.fiyomoPlanHere(c.name);
+      if (openCount) openCount.textContent = String(window.fiyomoOpenInvitesAt?.(c.name) ?? 0);
     });
     marker.addTo(cinemaLayer);
   });
 
   const paribuShown = list.filter(x => x.isParibu).length;
-  countEl.textContent = `${paribuShown} Paribu Cineverse · ${list.length} total venues shown`;
-  setStatus(`Istanbul Pilot active: ${paribuShown} Paribu Cineverse venues ready on map.`);
+  countEl.textContent = `${paribuShown} Paribu Cineverse · toplam ${list.length} sinema`;
+  setStatus(`İstanbul pilotu aktif: ${paribuShown} Paribu Cineverse salonu haritada.`);
 }
 
-async function fetchIstanbulOsmCinemas() {
-  const q = `[out:json][timeout:20];(node["amenity"="cinema"](40.82,28.55,41.22,29.40);way["amenity"="cinema"](40.82,28.55,41.22,29.40););out center tags;`;
+// OSM sinemaları build sırasında üretilen sabit dosyadan okunur
+// (scripts/fetch-osm-cinemas.mjs). Her açılışta Overpass'a istek atılmaz.
+async function loadIstanbulOsmCinemas() {
   try {
-    const r = await fetch('https://overpass-api.de/api/interpreter', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-      body: 'data=' + encodeURIComponent(q)
-    });
+    const r = await fetch('/data/istanbul-cinemas.json');
     if (!r.ok) return;
     const data = await r.json();
-    osmCinemas = (data.elements || []).map(el => {
-      const lat = el.lat ?? el.center?.lat;
-      const lon = el.lon ?? el.center?.lon;
-      if (!lat || !lon) return null;
-      const name = el.tags?.name || el.tags?.['name:en'] || 'Cinema';
-      return {
-        id: `osm-${el.type}-${el.id}`,
-        name,
-        district: el.tags?.['addr:suburb'] || 'Istanbul · OpenStreetMap',
-        side: lon > 29.015 ? 'anadolu' : 'avrupa',
-        lat,
-        lon,
-        isParibu: /paribu|cineverse|cinemaximum/i.test(name)
-      };
-    }).filter(Boolean);
+    osmCinemas = (data.cinemas || []).map(c => ({
+      ...c,
+      district: c.district ? `${c.district} · İstanbul` : 'İstanbul',
+      side: c.lon > 29.015 ? 'anadolu' : 'avrupa',
+      isParibu: false
+    }));
+    osmCinemas.forEach(c => ensureCinemaOption(c.name));
     renderCinemas();
   } catch (e) {}
 }
@@ -280,40 +274,46 @@ document.getElementById('resetIstanbul').onclick = () => {
 };
 
 renderCinemas();
-fetchIstanbulOsmCinemas();
+loadIstanbulOsmCinemas();
 
 function locate() {
   if (!navigator.geolocation) {
-    showToast('Location is not supported by this browser.');
+    showToast('Tarayıcın konum özelliğini desteklemiyor.');
     return;
   }
-  setStatus('Waiting for your location permission…');
+  setStatus('Konum izni bekleniyor…');
   navigator.geolocation.getCurrentPosition(pos => {
     const { latitude, longitude } = pos.coords;
     map.setView([latitude, longitude], 13);
     if (userMarker) map.removeLayer(userMarker);
-    userMarker = L.marker([latitude, longitude], { icon: userIcon }).addTo(map).bindPopup('Your approximate location');
+    userMarker = L.marker([latitude, longitude], { icon: userIcon }).addTo(map).bindPopup('Yaklaşık konumun');
     userMarker.openPopup();
-    document.getElementById('locationBtn').textContent = '◎ Your location · Istanbul';
-    showToast('Map centered near you.');
+    document.getElementById('locationBtn').textContent = '◎ Konumun · İstanbul';
+    showToast('Harita konumuna göre ortalandı.');
   }, () => {
-    setStatus('Showing all Istanbul Paribu Cineverse venues.');
-    showToast('Location unavailable — showing all Istanbul venues.');
+    setStatus('İstanbul\'daki tüm Paribu Cineverse salonları gösteriliyor.');
+    showToast('Konum alınamadı, tüm İstanbul gösteriliyor.');
   }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 120000 });
 }
 
 document.getElementById('locateMe').onclick = locate;
 document.getElementById('locationBtn').onclick = locate;
 
-// Category Filter Chips for Right Panel Cards
+// Plan kartı filtreleri
+let activeDateFilter = 'all';
+function applyDateFilter() {
+  document.querySelectorAll('.datecard').forEach(card => {
+    const f = activeDateFilter;
+    const show = f === 'all' || card.dataset.type === f || (f === 'tonight' && card.dataset.tonight === '1');
+    card.style.display = show ? 'grid' : 'none';
+  });
+}
+window.fiyomoApplyDateFilter = applyDateFilter;
 document.querySelectorAll('.chip').forEach(c => {
   c.onclick = () => {
     document.querySelectorAll('.chip').forEach(x => x.classList.remove('active'));
     c.classList.add('active');
-    const f = c.dataset.filter;
-    document.querySelectorAll('.datecard').forEach(card => {
-      const show = f === 'all' || card.dataset.type === f || (f === 'tonight' && card.textContent.includes('TONIGHT'));
-      card.style.display = show ? 'grid' : 'none';
-    });
+    activeDateFilter = c.dataset.filter;
+    applyDateFilter();
   };
 });
