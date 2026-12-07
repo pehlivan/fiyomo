@@ -1512,4 +1512,60 @@ onAuthStateChanged(auth, async user => {
     accountBtn.style.backgroundImage = '';
     accountBtn.style.color = 'white';
   }
+  runStartAction(user);
 });
+
+// ───────── PWA (Faz 2) ─────────
+// Ana ekran kısayolları (?action=swipe|create|matches): oturum durumu belli olunca bir kez çalışır.
+let startAction = new URLSearchParams(location.search).get('action');
+function runStartAction(user) {
+  if (!startAction) return;
+  const action = startAction;
+  startAction = null;
+  history.replaceState(null, '', location.pathname);
+  if (!user) { window.dispatchEvent(new Event('fiyomoAuthRequired')); return; }
+  if (action === 'swipe') openSwipe();
+  else if (action === 'create') document.getElementById('openModal').click();
+  else if (action === 'matches') openMatches();
+}
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(error => console.warn('Service worker kaydedilemedi:', error));
+  });
+}
+
+const installBtn = document.getElementById('installBtn');
+const iosInstall = document.getElementById('iosInstall');
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+let deferredInstall = null;
+
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  deferredInstall = event;
+  installBtn.hidden = false;
+});
+installBtn.addEventListener('click', async () => {
+  if (!deferredInstall) return;
+  installBtn.hidden = true;
+  deferredInstall.prompt();
+  const { outcome } = await deferredInstall.userChoice.catch(() => ({ outcome: 'dismissed' }));
+  deferredInstall = null;
+  if (outcome === 'accepted') showToast('FIYOMO ana ekranına ekleniyor 🎉');
+});
+window.addEventListener('appinstalled', () => { installBtn.hidden = true; deferredInstall = null; });
+
+// iPhone/iPad Safari'de yükleme istemi yok: bir kez, kısa bir ipucu göster.
+(function showIosInstallHint() {
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const safari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+  let seen = false;
+  try { seen = localStorage.getItem('fiyomoIosHint') === '1'; } catch { /* depolama kapalı */ }
+  if (!ios || !safari || isStandalone() || seen) return;
+  setTimeout(() => { iosInstall.hidden = false; }, 4000);
+  document.getElementById('iosInstallClose').addEventListener('click', () => {
+    iosInstall.hidden = true;
+    try { localStorage.setItem('fiyomoIosHint', '1'); } catch { /* depolama kapalı */ }
+  });
+})();

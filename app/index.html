@@ -10,6 +10,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="/assets/fiyomo-mark.svg">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FIYOMO">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="/src/app/app.css">
 </head>
 <body>
@@ -40,6 +46,7 @@
     </nav>
 
     <div class="right">
+      <button class="install-btn" id="installBtn" type="button" hidden>📲 Uygulamayı yükle</button>
       <button class="location" id="locationBtn" type="button">⌖ &nbsp; İstanbul</button>
       <button class="avatar" id="accountBtn" type="button" aria-label="Hesap">👤</button>
     </div>
@@ -213,6 +220,16 @@
     <h2>Eşleşmeler ve ilgiler</h2>
     <p>Planlarına ilgi gösterenler ve eşleştiğin kişiler.</p>
     <div id="matchesContent"><div class="empty-state">Eşleşmelerini görmek için giriş yap.</div></div>
+  </div>
+</div>
+
+<!-- iPhone: ana ekrana ekleme ipucu -->
+<div class="ios-install" id="iosInstall" hidden role="dialog" aria-labelledby="iosInstallTitle">
+  <button class="ios-install-close" id="iosInstallClose" type="button" aria-label="Kapat">×</button>
+  <img src="/icons/icon-192.png" alt="" width="44" height="44">
+  <div>
+    <strong id="iosInstallTitle">FIYOMO'yu ana ekrana ekle</strong>
+    <p>Safari'de alttaki <b>Paylaş</b> simgesine (□↑) dokun, sonra <b>Ana Ekrana Ekle</b>'yi seç.</p>
   </div>
 </div>
 
