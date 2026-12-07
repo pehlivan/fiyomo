@@ -618,3 +618,51 @@
 .match-muted{background:#f5efeb;color:#625766}
 .empty-state{padding:22px;text-align:center;color:#8a7f88;font-size:12px}
 
+/* Eşleşme listesi önizleme + okunmamış rozeti (Faz 1) */
+.match-label{min-width:0}
+.match-label strong{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.match-sub{font-size:10px;color:#938891;margin-top:2px}
+.match-preview{font-size:11px;color:#6d6270;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}
+.match-row.unread .match-preview{color:var(--ink);font-weight:700}
+.match-row.unread .miniavatar{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--coral)}
+#navMatches,#mobileMatches{position:relative}
+#navMatches[data-badge]::after,#mobileMatches[data-badge]::after{
+  content:attr(data-badge);position:absolute;top:-6px;right:-10px;min-width:16px;height:16px;padding:0 4px;
+  border-radius:8px;background:var(--coral);color:#fff;font:700 9px/16px 'Poppins',sans-serif;text-align:center}
+#mobileMatches[data-badge]::after{top:2px;right:calc(50% - 22px)}
+
+/* Sohbet (Faz 1) */
+.chat-modal{display:flex;flex-direction:column;height:min(640px,86vh);padding:18px 18px 14px}
+.chat-head{display:flex;align-items:center;gap:10px;padding-right:34px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.chat-icon{border:0;background:#f5efeb;color:#4d4350;width:32px;height:32px;border-radius:50%;font-size:15px;cursor:pointer;flex-shrink:0}
+.chat-who{flex:1;min-width:0}
+.chat-who strong{display:block;font-size:14px}
+.chat-who small{display:block;font-size:10px;color:#938891;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-menu-wrap{position:relative}
+.chat-menu{position:absolute;right:0;top:38px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:6px;z-index:5;min-width:140px}
+.chat-menu[hidden]{display:none}
+.chat-menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 10px;border-radius:8px;font:600 12px 'Poppins',sans-serif;color:var(--ink);cursor:pointer}
+.chat-menu button:hover{background:#f7f1ed}
+.chat-menu button:disabled{opacity:.45;cursor:default}
+.chat-safety{font-size:10px;color:#7d7180;background:#fff8ec;border-radius:10px;padding:8px 10px;margin:10px 0 6px;line-height:1.5}
+.chat-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:8px 2px}
+.chat-day{align-self:center;font-size:9px;color:#9a8f98;background:#f6f0ec;border-radius:999px;padding:3px 10px;margin:6px 0}
+.chat-bubble{max-width:78%;align-self:flex-start;background:#f3ede9;color:var(--ink);border-radius:16px 16px 16px 4px;padding:8px 12px}
+.chat-bubble.mine{align-self:flex-end;background:var(--coral);color:#fff;border-radius:16px 16px 4px 16px}
+.chat-modal .chat-bubble p{margin:0;font-size:13px;line-height:1.45;color:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-bubble small{display:block;text-align:right;font-size:9px;opacity:.7;margin-top:2px}
+.chat-form{display:flex;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
+.chat-form[hidden],.chat-blocked[hidden],.chat-report[hidden]{display:none}
+.chat-form input{flex:1;min-width:0;border:1px solid #e6dad2;border-radius:12px;padding:11px 13px;font:13px 'Poppins',sans-serif}
+.chat-form input:focus{outline:2px solid var(--coral);outline-offset:-1px}
+.chat-form button{border:0;border-radius:12px;background:var(--coral);color:#fff;padding:0 16px;font:700 12px 'Poppins',sans-serif;cursor:pointer}
+.chat-form button:disabled{opacity:.6}
+.chat-blocked{text-align:center;padding:12px;border-top:1px solid var(--line);font-size:12px;color:#7d7180}
+.chat-blocked p{margin:0 0 8px}
+.chat-blocked button{border:0;border-radius:9px;padding:9px 12px;font:700 10px 'Poppins',sans-serif;cursor:pointer}
+.chat-report{display:flex;flex-direction:column;gap:6px;background:#fbf7f4;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:6px}
+.chat-report label{font-size:11px;font-weight:700;color:#4d4350}
+.chat-report select,.chat-report textarea{border:1px solid #e6dad2;border-radius:10px;padding:9px;font:12px 'Poppins',sans-serif;background:#fff}
+.chat-report .chat-check{display:flex;align-items:center;gap:7px;font-weight:500}
+@media(max-width:520px){.chat-modal{height:92vh;padding:14px}.chat-bubble{max-width:86%}}
+

@@ -213,6 +213,52 @@
   </div>
 </div>
 
+<!-- Sohbet -->
+<div class="modalback" id="chatModal">
+  <div class="modal chat-modal" role="dialog" aria-labelledby="chatTitle">
+    <button class="close" id="closeChat" type="button" aria-label="Kapat">×</button>
+    <div class="chat-head">
+      <button class="chat-icon" id="chatBack" type="button" aria-label="Eşleşmelere dön">←</button>
+      <div class="chat-who">
+        <strong id="chatTitle">Sohbet</strong>
+        <small id="chatSub"></small>
+      </div>
+      <div class="chat-menu-wrap">
+        <button class="chat-icon" id="chatMenuBtn" type="button" aria-label="Sohbet seçenekleri" aria-haspopup="true" aria-expanded="false">⋯</button>
+        <div class="chat-menu" id="chatMenu" hidden>
+          <button type="button" id="chatBlock">Engelle</button>
+          <button type="button" id="chatReport">Şikâyet et</button>
+        </div>
+      </div>
+    </div>
+    <p class="chat-safety">🛡️ İlk buluşmayı sinema salonunda yap. Para, hediye ya da kişisel bilgi isteyenleri şikâyet et.</p>
+    <form class="chat-report" id="chatReportForm" hidden>
+      <label for="reportReason">Şikâyet sebebi</label>
+      <select id="reportReason" required>
+        <option value="harassment">Taciz veya rahatsız edici davranış</option>
+        <option value="inappropriate">Uygunsuz içerik</option>
+        <option value="fake">Sahte profil</option>
+        <option value="spam">Spam veya dolandırıcılık</option>
+        <option value="safety">Güvenliğimden endişe ediyorum</option>
+        <option value="other">Diğer</option>
+      </select>
+      <label for="reportDetails">Açıklama (isteğe bağlı)</label>
+      <textarea id="reportDetails" maxlength="1000" rows="3" placeholder="Ne oldu? Kısaca anlat."></textarea>
+      <label class="chat-check"><input type="checkbox" id="reportAlsoBlock" checked> Bu kişiyi de engelle</label>
+      <div class="match-actions">
+        <button type="submit" class="match-accept">Şikâyeti gönder</button>
+        <button type="button" class="match-muted" id="chatReportCancel">Vazgeç</button>
+      </div>
+    </form>
+    <div class="chat-list" id="chatList" role="log" aria-live="polite"></div>
+    <div class="chat-blocked" id="chatBlocked" hidden></div>
+    <form class="chat-form" id="chatForm">
+      <input id="chatInput" type="text" maxlength="1000" placeholder="Mesaj yaz…" autocomplete="off" aria-label="Mesaj">
+      <button type="submit">Gönder</button>
+    </form>
+  </div>
+</div>
+
 <!-- Profil -->
 <div class="modalback" id="profileModal">
   <div class="modal profile-modal">

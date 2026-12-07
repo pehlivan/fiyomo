@@ -5,6 +5,8 @@ rules_version = '2';
 // Faz 2a: `movieDates/{inviteId}/interests/{userId}` ve `matches/{matchId}`.
 // Faz 2b: `users`, `publicProfiles` ve `movieDates` alan doğrulamaları; ilgi sayacını
 //         (interestCount) ilgilenen kişinin yalnızca ±1 değiştirebilmesi.
+// Faz 1:  `matches/{matchId}/messages` (yalnızca iki katılımcı), eşleşmede son mesaj özeti,
+//         engelleme/engel kaldırma ve yalnızca oluşturulabilen `reports`.
 //
 // Test: firebase/ klasöründe `npm test` (Firebase Emulator, demo projesi; canlıya dokunmaz).
 
@@ -231,7 +233,70 @@ service cloud.firestore {
         && request.resource.data.participantUids is list
         && validMatch(matchId, request.resource.data);
 
-      allow update, delete: if false;
+      // Faz 1: katılımcı yalnızca son mesaj özetini yazabilir, engelleyebilir veya kendi engelini kaldırabilir.
+      function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      function metaUpdate() {
+        let d = request.resource.data;
+        return resource.data.status == 'matched'
+          && changed().hasOnly(['lastMessageAt', 'lastMessageText', 'lastSenderUid'])
+          && d.lastSenderUid == request.auth.uid
+          && d.lastMessageAt == request.time
+          && str(d.lastMessageText, 1, 140);
+      }
+      function blockUpdate() {
+        return resource.data.status == 'matched'
+          && changed().hasOnly(['status', 'blockedBy'])
+          && request.resource.data.status == 'blocked'
+          && request.resource.data.blockedBy == request.auth.uid;
+      }
+      function unblockUpdate() {
+        return resource.data.status == 'blocked'
+          && resource.data.blockedBy == request.auth.uid
+          && changed().hasOnly(['status', 'blockedBy'])
+          && request.resource.data.status == 'matched'
+          && !('blockedBy' in request.resource.data);
+      }
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.participantUids
+        && (metaUpdate() || blockUpdate() || unblockUpdate());
+      allow delete: if false;
+
+      // ───────── messages (Faz 1) ─────────
+      match /messages/{messageId} {
+        function parent() { return get(/databases/$(database)/documents/matches/$(matchId)).data; }
+        allow read: if signedIn() && request.auth.uid in parent().participantUids;
+        allow create: if signedIn()
+          && request.auth.uid in parent().participantUids
+          && parent().status == 'matched'
+          && request.resource.data.keys().hasOnly(['senderUid', 'text', 'createdAt'])
+          && request.resource.data.keys().hasAll(['senderUid', 'text', 'createdAt'])
+          && request.resource.data.senderUid == request.auth.uid
+          && str(request.resource.data.text, 1, 1000)
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    // ───────── reports (Faz 1) ─────────
+    // Yalnızca oluşturulur; istemciler okuyamaz (Firebase Console'dan incelenir).
+    match /reports/{reportId} {
+      function reportMatchOk(d) {
+        let m = get(/databases/$(database)/documents/matches/$(d.matchId)).data;
+        return d.matchId is string
+          && request.auth.uid in m.participantUids
+          && d.reportedUid in m.participantUids;
+      }
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['reporterUid', 'reportedUid', 'matchId', 'reason', 'details', 'createdAt'])
+        && request.resource.data.keys().hasAll(['reporterUid', 'reportedUid', 'reason', 'createdAt'])
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.reportedUid is string
+        && request.resource.data.reportedUid != request.auth.uid
+        && request.resource.data.reason in ['harassment', 'fake', 'spam', 'inappropriate', 'safety', 'other']
+        && optStr(request.resource.data, 'details', 1000)
+        && request.resource.data.createdAt == request.time
+        && (!('matchId' in request.resource.data) || reportMatchOk(request.resource.data));
+      allow read, update, delete: if false;
     }
   }
 }
