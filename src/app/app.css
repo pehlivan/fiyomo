@@ -940,3 +940,4 @@
 @media(max-width:520px){.celebrate-face{width:88px;height:88px;font-size:26px}.celebrate-modal h2{font-size:34px}}
 .celebrate-modal,.matches-modal{max-height:calc(100vh - 36px);overflow-y:auto}
 .matches-modal .conn-list{max-height:none;overflow:visible}
+.celebrate-modal{user-select:none;-webkit-user-select:none}
