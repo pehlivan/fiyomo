@@ -1044,6 +1044,13 @@ function setStatus(text) {
 function escapeHtml(v) {
   return String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
+// Returns a CSS url() value for an https image address, or '' for anything else.
+function cssImageUrl(v) {
+  try {
+    const u = new URL(String(v));
+    return u.protocol === 'https:' ? `url(${JSON.stringify(u.href)})` : '';
+  } catch { return ''; }
+}
 
 const betaCheckinKey = 'fiyomo_istanbul_checkins_v1';
 function getBetaCheckins() {
@@ -1094,7 +1101,6 @@ function renderCinemas() {
   }
 
   list.forEach(c => {
-    const safeNameAttr = escapeHtml(c.name).replace(/'/g, "\\'");
     const marker = L.marker([c.lat, c.lon], {
       icon: c.isParibu ? paribuIcon : cinemaIcon,
       zIndexOffset: c.isParibu ? 500 : 0
@@ -1105,13 +1111,23 @@ function renderCinemas() {
         <div class="popup-sub">${escapeHtml(c.district || 'Istanbul')}</div>
         <div class="popup-stats">
           <div class="popup-stat"><b>${c.isParibu ? '3' : '1'}</b><span>Online now · beta</span></div>
-          <div class="popup-stat"><b id="popupCheckin-${c.id}">${isCheckedIn(c.id) ? 1 : 0}</b><span>Checked in</span></div>
+          <div class="popup-stat"><b id="popupCheckin-${escapeHtml(c.id)}">${isCheckedIn(c.id) ? 1 : 0}</b><span>Checked in</span></div>
         </div>
         <div class="popup-actions">
-          <button class="popup-checkin ${isCheckedIn(c.id) ? 'active' : ''}" type="button" onclick="window.fiyomoToggleCheckin('${c.id}')">${isCheckedIn(c.id) ? '✓ I’m here · Check out' : 'I’m here · Check in'}</button>
-          <button class="popup-plan" type="button" onclick="window.fiyomoPlanHere('${safeNameAttr}')">＋ Create movie date here</button>
+          <button class="popup-checkin ${isCheckedIn(c.id) ? 'active' : ''}" type="button">${isCheckedIn(c.id) ? '✓ I’m here · Check out' : 'I’m here · Check in'}</button>
+          <button class="popup-plan" type="button">＋ Create movie date here</button>
         </div>
       </div>`, { minWidth: 245 });
+    // Wire the buttons in code, not inline onclick: cinema names come from OpenStreetMap
+    // (editable by anyone) and must never be parsed as JavaScript.
+    marker.on('popupopen', ev => {
+      const el = ev.popup.getElement();
+      if (!el) return;
+      const checkinBtn = el.querySelector('.popup-checkin');
+      const planBtn = el.querySelector('.popup-plan');
+      if (checkinBtn) checkinBtn.onclick = () => window.fiyomoToggleCheckin(c.id);
+      if (planBtn) planBtn.onclick = () => window.fiyomoPlanHere(c.name);
+    });
     marker.addTo(cinemaLayer);
   });
 
@@ -1288,9 +1304,10 @@ function showSignedInUser(user) {
   const label = user.displayName || user.email || 'My account';
   accountBtn.textContent = user.displayName ? user.displayName.trim().split(/\s+/).slice(0,2).map(x => x[0]).join('').toUpperCase() : (user.email || 'U').slice(0,1).toUpperCase();
   accountBtn.title = label + ' · Account settings';
-  accountBtn.style.backgroundImage = user.photoURL ? `url("${user.photoURL}")` : '';
+  const accountPhoto = cssImageUrl(user.photoURL || '');
+  accountBtn.style.backgroundImage = accountPhoto;
   accountBtn.style.backgroundSize = 'cover';
-  accountBtn.style.color = user.photoURL ? 'transparent' : 'white';
+  accountBtn.style.color = accountPhoto ? 'transparent' : 'white';
 }
 
 const profileModal = document.getElementById('profileModal');
@@ -1324,7 +1341,12 @@ function splitCsv(value) {
 function setProfilePreview(name, photoURL) {
   document.getElementById('profileNamePreview').textContent = name || 'FIYOMO Member';
   const preview = document.getElementById('profilePhotoPreview');
-  if (photoURL) preview.innerHTML = `<img src="${photoURL}" alt="Profile photo">`;
+  if (photoURL && cssImageUrl(photoURL)) {
+    const img = document.createElement('img');
+    img.src = photoURL;
+    img.alt = 'Profile photo';
+    preview.replaceChildren(img);
+  }
   else preview.textContent = (name || 'F').trim().slice(0, 1).toUpperCase();
 }
 function fillProfileForm(data, user) {
@@ -1621,8 +1643,9 @@ function renderSharedInvites() {
     const avatar = document.createElement('i');
     avatar.className = 'miniavatar';
     avatar.textContent = initials(item.authorName);
-    if (item.authorPhoto) {
-      avatar.style.backgroundImage = `url("${item.authorPhoto}")`;
+    const authorPhoto = cssImageUrl(item.authorPhoto || '');
+    if (authorPhoto) {
+      avatar.style.backgroundImage = authorPhoto;
       avatar.style.backgroundSize = 'cover';
       avatar.textContent = '';
     }
