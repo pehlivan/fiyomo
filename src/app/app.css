@@ -653,6 +653,54 @@
 .person-fav-poster{width:20px;height:30px;border-radius:3px;object-fit:cover;background:#f1e8e2;display:grid;place-items:center;font-size:10px}
 .common-badge{font-size:9px;font-weight:700;color:#b5403f;background:#ffe9e6;border-radius:999px;padding:3px 8px;margin-right:2px}
 
+/* Kaydırmalı keşif (Faz 1) */
+.hero-actions{display:flex;flex-direction:column;gap:10px;position:relative;z-index:1}
+.create.swipe-open{background:#fff;color:var(--midnight);box-shadow:0 10px 24px #0002}
+.create.swipe-open:hover{box-shadow:0 13px 25px #0003}
+.swipe-modal{max-width:420px;padding:20px 20px 16px;text-align:center}
+.swipe-modal h2{margin-bottom:4px}
+.swipe-hint{font-size:10px;color:#938891;margin:0 0 12px}
+.swipe-deck{position:relative;height:min(470px,62vh);margin:0 auto;user-select:none}
+.swipe-card{position:absolute;inset:0;border-radius:22px;background-size:cover;background-position:center 20%;color:#fff;
+  display:flex;flex-direction:column;justify-content:space-between;text-align:left;overflow:hidden;
+  box-shadow:0 16px 40px #1a1a2e33;touch-action:none;
+  transform:translateY(calc(var(--depth,0) * 10px)) scale(calc(1 - var(--depth,0) * .04));
+  transition:transform .26s ease;cursor:grab}
+.swipe-card:not(.top){pointer-events:none;filter:brightness(.92)}
+.swipe-card.dragging{transition:none;cursor:grabbing}
+.swipe-card.leaving{transition:transform .26s ease-in,opacity .26s;opacity:0}
+.swipe-top{display:flex;gap:6px;flex-wrap:wrap;padding:14px}
+.swipe-tag{background:#14121fb3;backdrop-filter:blur(4px);border-radius:999px;padding:5px 10px;font-size:10px;font-weight:700}
+.swipe-tag.time{background:var(--coral)}
+.swipe-tag.fav{background:var(--popcorn);color:var(--midnight)}
+.swipe-body{padding:16px}
+.swipe-body h3{font-size:22px;line-height:1.15;margin:0 0 6px;color:#fff}
+.swipe-modal .swipe-body p{margin:0 0 4px;color:#fff}
+.swipe-cinema{font-size:12px;font-weight:600}
+.swipe-modal .swipe-msg{font-size:11px;opacity:.85;font-style:italic;margin-bottom:10px}
+.swipe-host{display:flex;align-items:center;gap:9px;margin-top:10px}
+.swipe-host .miniavatar{width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background-color:var(--coral);color:#fff;border:2px solid #fff;flex-shrink:0}
+.swipe-host strong{display:block;font-size:13px}
+.swipe-host small{display:block;font-size:10px;opacity:.8}
+.swipe-favs{display:flex;align-items:center;gap:4px;margin-top:9px;flex-wrap:wrap;min-height:4px}
+.swipe-fav-poster{width:24px;height:36px;border-radius:4px;object-fit:cover;background:#ffffff33;display:grid;place-items:center;font-size:11px}
+.swipe-stamp{position:absolute;top:58px;padding:6px 12px;border:3px solid;border-radius:10px;font-weight:800;font-size:18px;letter-spacing:1px;opacity:0;z-index:2;pointer-events:none}
+.swipe-stamp.like{left:16px;color:#3ddc84;border-color:#3ddc84;transform:rotate(-14deg)}
+.swipe-stamp.skip{right:16px;color:#ff5c5c;border-color:#ff5c5c;transform:rotate(14deg)}
+.swipe-controls{display:flex;justify-content:center;align-items:center;gap:18px;margin-top:16px}
+.swipe-controls[hidden]{display:none}
+.swipe-btn{border:0;border-radius:50%;cursor:pointer;box-shadow:0 8px 20px #1a1a2e1f;background:#fff;font-weight:700;transition:transform .15s}
+.swipe-btn:hover:not(:disabled){transform:scale(1.08)}
+.swipe-btn.skip{width:58px;height:58px;font-size:22px;color:#ff5c5c}
+.swipe-btn.like{width:58px;height:58px;font-size:24px;color:#fff;background:var(--coral)}
+.swipe-btn.undo{width:40px;height:40px;font-size:16px;color:#8a7f88}
+.swipe-btn:disabled{opacity:.35;cursor:default}
+.swipe-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:2px dashed #eadfd8;border-radius:22px;padding:24px}
+.swipe-empty-icon{font-size:42px}
+.swipe-empty strong{font-size:16px}
+.swipe-modal .swipe-empty p{font-size:12px;color:#7d7180;margin:0 0 6px}
+@media(max-width:520px){.swipe-modal{padding:16px 14px 12px}.swipe-deck{height:62vh}}
+
 /* Sohbet (Faz 1) */
 .chat-modal{display:flex;flex-direction:column;height:min(640px,86vh);padding:18px 18px 14px}
 .chat-head{display:flex;align-items:center;gap:10px;padding-right:34px;padding-bottom:10px;border-bottom:1px solid var(--line)}

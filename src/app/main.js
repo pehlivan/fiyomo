@@ -622,6 +622,7 @@ function renderSharedInvites() {
     dateCards.append(emptyState(user ? 'Henüz açık plan yok. İlk planı sen oluştur!' : 'Topluluğun film planlarını görmek için giriş yap.'));
   }
   window.fiyomoApplyDateFilter?.();
+  if (typeof refreshSwipeDeck === 'function') refreshSwipeDeck();
 }
 
 async function loadMyInterest(invite) {
@@ -676,7 +677,8 @@ async function writeInterestWithCounter(interestRef, inviteId, delta, addToBatch
   }
 }
 
-async function toggleInviteInterest(item, button) {
+// mode 'like': yalnızca ilgi gönderir (kaydırmalı keşif); mevcut ilgiyi asla geri çekmez.
+async function toggleInviteInterest(item, button, mode = 'toggle') {
   const user = auth.currentUser;
   if (!user) { window.dispatchEvent(new Event('fiyomoAuthRequired')); return; }
   if (item.ownerUid === user.uid) { showToast('Bu senin kendi planın.'); return; }
@@ -688,6 +690,9 @@ async function toggleInviteInterest(item, button) {
     if (status === 'accepted') {
       item.myInterest = existing.data();
       showToast('Bu planla zaten eşleştiniz.');
+    } else if (status === 'pending' && mode === 'like') {
+      item.myInterest = existing.data();
+      showToast('Bu plana zaten ilgi göndermiştin.');
     } else if (status === 'pending') {
       const change = {status:'withdrawn',updatedAt:serverTimestamp()};
       await writeInterestWithCounter(interestRef, item.id, -1, b => b.update(interestRef, change), () => updateDoc(interestRef, change));
@@ -718,6 +723,280 @@ async function toggleInviteInterest(item, button) {
     renderSharedInvites();
   }
 }
+
+// ───────── Kaydırmalı keşif (Faz 1) ─────────
+const swipeModal = document.getElementById('swipeModal');
+const swipeDeck = document.getElementById('swipeDeck');
+const swipeControls = document.getElementById('swipeControls');
+const swipeUndoBtn = document.getElementById('swipeUndo');
+const SWIPE_THRESHOLD = 100;
+const profileCache = new Map(); // uid → Promise<publicProfile|null>
+const swipeActed = new Set();   // bu oturumda beğenilen planlar (ilgi yazılırken tekrar gelmesin)
+let swipeDragging = false;
+let swipeBusy = false;
+let lastSkipped = null;
+
+function getPublicProfile(uid) {
+  if (!profileCache.has(uid)) {
+    profileCache.set(uid, getDoc(doc(db, 'publicProfiles', uid))
+      .then(s => s.exists() ? s.data() : null)
+      .catch(() => null));
+  }
+  return profileCache.get(uid);
+}
+const skipKey = () => `fiyomoSkip:${auth.currentUser?.uid || ''}`;
+function skippedIds() {
+  try { return new Set(JSON.parse(localStorage.getItem(skipKey()) || '[]')); } catch { return new Set(); }
+}
+function saveSkipped(set) {
+  // Yalnızca hâlâ akışta olan planları sakla; liste şişmesin.
+  const alive = new Set(liveInvites.map(x => x.id));
+  try { localStorage.setItem(skipKey(), JSON.stringify([...set].filter(id => alive.has(id)).slice(-300))); } catch { /* depolama kapalı */ }
+}
+function swipeCandidates() {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return [];
+  const skipped = skippedIds();
+  return liveInvites
+    .filter(item => isUpcoming(item) && item.ownerUid !== uid && !interestState(item)
+      && !skipped.has(item.id) && !swipeActed.has(item.id))
+    .sort((a, b) => new Date(a.when) - new Date(b.when));
+}
+function whenLabel(whenIso) {
+  const when = new Date(whenIso);
+  const today = when.toDateString() === new Date().toDateString();
+  const day = today ? (when.getHours() >= 17 ? 'Bu akşam' : 'Bugün')
+    : when.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'short' });
+  return `${day} · ${when.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+function buildSwipeCard(item) {
+  const card = document.createElement('article');
+  card.className = 'swipe-card';
+  card.dataset.id = item.id;
+  const posterUrl = typeof item.moviePoster === 'string' && item.moviePoster.startsWith('https://image.tmdb.org/') ? cssImageUrl(item.moviePoster) : '';
+  card.style.backgroundImage = posterUrl
+    ? `linear-gradient(180deg,#0000 35%,#14121fee 78%),${posterUrl}`
+    : 'linear-gradient(180deg,#0000 30%,#14121fee 80%),linear-gradient(135deg,#FF5C5C,#1A1A2E)';
+
+  const likeStamp = document.createElement('span');
+  likeStamp.className = 'swipe-stamp like';
+  likeStamp.textContent = 'İLGİLENİYORUM';
+  const skipStamp = document.createElement('span');
+  skipStamp.className = 'swipe-stamp skip';
+  skipStamp.textContent = 'GEÇ';
+
+  const top = document.createElement('div');
+  top.className = 'swipe-top';
+  const tag = document.createElement('span');
+  tag.className = 'swipe-tag';
+  tag.textContent = inviteTypeLabel(item.kind);
+  const time = document.createElement('span');
+  time.className = 'swipe-tag time';
+  time.textContent = whenLabel(item.when);
+  top.append(tag, time);
+
+  const body = document.createElement('div');
+  body.className = 'swipe-body';
+  const title = document.createElement('h3');
+  title.textContent = item.movie || 'Film planı';
+  const cinema = document.createElement('p');
+  cinema.className = 'swipe-cinema';
+  cinema.textContent = `📍 ${item.cinema || 'Sinema belli değil'}`;
+  const msg = document.createElement('p');
+  msg.className = 'swipe-msg';
+  msg.textContent = `“${defaultInviteMessage(item.kind)}”`;
+
+  const host = document.createElement('div');
+  host.className = 'swipe-host';
+  const avatar = document.createElement('i');
+  avatar.className = 'miniavatar';
+  avatar.textContent = initials(item.authorName);
+  const photo = cssImageUrl(item.authorPhoto || '');
+  if (photo) { avatar.style.backgroundImage = photo; avatar.style.backgroundSize = 'cover'; avatar.textContent = ''; }
+  const hostText = document.createElement('div');
+  const hostName = document.createElement('strong');
+  hostName.textContent = item.authorName || 'FIYOMO Üyesi';
+  const hostMeta = document.createElement('small');
+  hostText.append(hostName, hostMeta);
+  host.append(avatar, hostText);
+
+  const favRow = document.createElement('div');
+  favRow.className = 'swipe-favs';
+  body.append(title, cinema, msg, host, favRow);
+
+  // Favori filmlerinde bu film varsa vurgula.
+  const myFavs = normalizeFavs(currentProfile || {});
+  if (item.movieId && myFavs.some(f => f.id === item.movieId)) {
+    const fav = document.createElement('span');
+    fav.className = 'swipe-tag fav';
+    fav.textContent = '⭐ Favorilerinde';
+    top.append(fav);
+  }
+
+  // Plan sahibinin profili: yaş, ilçe, favoriler ve ortak favoriler.
+  getPublicProfile(item.ownerUid).then(p => {
+    if (!p) return;
+    hostMeta.textContent = [Number.isInteger(p.age) ? `${p.age}` : '', p.district || ''].filter(Boolean).join(' · ');
+    const theirs = normalizeFavs(p);
+    if (!theirs.length) return;
+    const mine = new Set(myFavs.map(filmKey));
+    const common = theirs.filter(f => mine.has(filmKey(f)));
+    if (common.length) {
+      const badge = document.createElement('span');
+      badge.className = 'common-badge';
+      badge.textContent = `🎬 ${common.length} ortak favori`;
+      badge.title = common.map(f => f.title).join(', ');
+      favRow.append(badge);
+    }
+    [...common, ...theirs.filter(f => !common.includes(f))].slice(0, 5).forEach(f => {
+      const t = posterThumb(f, 'swipe-fav-poster');
+      t.title = f.title;
+      favRow.append(t);
+    });
+  });
+
+  card.append(likeStamp, skipStamp, top, body);
+  return card;
+}
+
+function renderSwipeDeck() {
+  swipeDeck.replaceChildren();
+  const list = swipeCandidates();
+  swipeControls.hidden = !list.length;
+  swipeUndoBtn.disabled = !lastSkipped;
+  if (!list.length) {
+    const empty = document.createElement('div');
+    empty.className = 'swipe-empty';
+    const icon = document.createElement('div');
+    icon.className = 'swipe-empty-icon';
+    icon.textContent = '🍿';
+    const h = document.createElement('strong');
+    h.textContent = 'Şimdilik bu kadar!';
+    const p = document.createElement('p');
+    p.textContent = 'Yeni planlar geldikçe burada görünecek. Beklerken kendi planını paylaşabilirsin.';
+    const actions = document.createElement('div');
+    actions.className = 'match-actions';
+    const create = document.createElement('button');
+    create.type = 'button';
+    create.className = 'match-accept';
+    create.textContent = '＋ Plan oluştur';
+    create.onclick = () => { closeSwipe(); document.getElementById('openModal').click(); };
+    actions.append(create);
+    if (skippedIds().size) {
+      const again = document.createElement('button');
+      again.type = 'button';
+      again.className = 'match-muted';
+      again.textContent = 'Geçtiklerimi tekrar göster';
+      again.onclick = () => { try { localStorage.removeItem(skipKey()); } catch { /* yok say */ } lastSkipped = null; renderSwipeDeck(); };
+      actions.append(again);
+    }
+    empty.append(icon, h, p, actions);
+    swipeDeck.append(empty);
+    return;
+  }
+  // En fazla 3 kart üst üste; ilki en üstte.
+  list.slice(0, 3).reverse().forEach((item, i, arr) => {
+    const card = buildSwipeCard(item);
+    const depth = arr.length - 1 - i;
+    card.style.setProperty('--depth', depth);
+    if (depth === 0) { card.classList.add('top'); enableDrag(card, item); }
+    swipeDeck.append(card);
+  });
+}
+function refreshSwipeDeck() {
+  if (swipeModal.classList.contains('show') && !swipeDragging && !swipeBusy) renderSwipeDeck();
+}
+
+function enableDrag(card, item) {
+  let startX = 0, startY = 0, dx = 0, dy = 0, pointerId = null;
+  const likeStamp = card.querySelector('.swipe-stamp.like');
+  const skipStamp = card.querySelector('.swipe-stamp.skip');
+  card.addEventListener('pointerdown', e => {
+    if (swipeBusy || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    pointerId = e.pointerId;
+    startX = e.clientX; startY = e.clientY; dx = dy = 0;
+    swipeDragging = true;
+    card.setPointerCapture(pointerId);
+    card.classList.add('dragging');
+  });
+  card.addEventListener('pointermove', e => {
+    if (e.pointerId !== pointerId) return;
+    dx = e.clientX - startX; dy = e.clientY - startY;
+    card.style.transform = `translate(${dx}px, ${dy * 0.3}px) rotate(${dx / 18}deg)`;
+    likeStamp.style.opacity = Math.max(0, Math.min(1, dx / SWIPE_THRESHOLD));
+    skipStamp.style.opacity = Math.max(0, Math.min(1, -dx / SWIPE_THRESHOLD));
+  });
+  const end = e => {
+    if (e.pointerId !== pointerId) return;
+    pointerId = null;
+    swipeDragging = false;
+    card.classList.remove('dragging');
+    if (dx > SWIPE_THRESHOLD) decide(item, 'like', card);
+    else if (dx < -SWIPE_THRESHOLD) decide(item, 'skip', card);
+    else { card.style.transform = ''; likeStamp.style.opacity = 0; skipStamp.style.opacity = 0; }
+  };
+  card.addEventListener('pointerup', end);
+  card.addEventListener('pointercancel', end);
+}
+
+async function decide(item, action, card = swipeDeck.querySelector('.swipe-card.top')) {
+  if (swipeBusy || !item) return;
+  swipeBusy = true;
+  if (card) {
+    card.classList.add('leaving');
+    card.style.transform = `translate(${action === 'like' ? 640 : -640}px, -30px) rotate(${action === 'like' ? 24 : -24}deg)`;
+    card.querySelector(`.swipe-stamp.${action}`).style.opacity = 1;
+  }
+  if (action === 'skip') {
+    const set = skippedIds();
+    set.add(item.id);
+    saveSkipped(set);
+    lastSkipped = item.id;
+  } else {
+    swipeActed.add(item.id);
+    lastSkipped = null;
+  }
+  await new Promise(r => setTimeout(r, 260));
+  swipeBusy = false;
+  renderSwipeDeck();
+  if (action === 'like') {
+    const live = liveInvites.find(x => x.id === item.id) || item;
+    await toggleInviteInterest(live, null, 'like');
+    swipeActed.delete(item.id); // artık ilgi durumu akışta; listede tekrar görünmez
+  }
+}
+
+function topItem() {
+  const id = swipeDeck.querySelector('.swipe-card.top')?.dataset.id;
+  return id ? liveInvites.find(x => x.id === id) : null;
+}
+function openSwipe() {
+  if (!auth.currentUser) { window.dispatchEvent(new Event('fiyomoAuthRequired')); return; }
+  lastSkipped = null;
+  swipeModal.classList.add('show');
+  renderSwipeDeck();
+}
+function closeSwipe() { swipeModal.classList.remove('show'); }
+document.getElementById('openSwipe').addEventListener('click', openSwipe);
+document.getElementById('closeSwipe').addEventListener('click', closeSwipe);
+swipeModal.addEventListener('click', e => { if (e.target === swipeModal) closeSwipe(); });
+document.getElementById('swipeLike').addEventListener('click', () => decide(topItem(), 'like'));
+document.getElementById('swipeSkip').addEventListener('click', () => decide(topItem(), 'skip'));
+swipeUndoBtn.addEventListener('click', () => {
+  if (!lastSkipped || swipeBusy) return;
+  const set = skippedIds();
+  set.delete(lastSkipped);
+  saveSkipped(set);
+  lastSkipped = null;
+  renderSwipeDeck();
+});
+document.addEventListener('keydown', e => {
+  if (!swipeModal.classList.contains('show') || e.target.closest?.('input,textarea,select')) return;
+  if (e.key === 'ArrowRight') { e.preventDefault(); decide(topItem(), 'like'); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); decide(topItem(), 'skip'); }
+  else if (e.key === 'Escape') closeSwipe();
+});
 
 // İlgilenen kişinin favori filmleri ve seninle ortak olanlar.
 function filmKey(f) { return f.id ? `id:${f.id}` : `t:${f.title.toLocaleLowerCase('tr-TR')}`; }

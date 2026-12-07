@@ -57,7 +57,10 @@
           <div class="hero-stat"><strong>Anadolu &amp; Avrupa</strong> tüm şehir</div>
         </div>
       </div>
-      <button class="create" id="openModal" type="button">＋ Film planı oluştur</button>
+      <div class="hero-actions">
+        <button class="create swipe-open" id="openSwipe" type="button">🔥 Kaydırarak keşfet</button>
+        <button class="create" id="openModal" type="button">＋ Film planı oluştur</button>
+      </div>
     </div>
 
     <!-- Plan filtreleri -->
@@ -210,6 +213,22 @@
     <h2>Eşleşmeler ve ilgiler</h2>
     <p>Planlarına ilgi gösterenler ve eşleştiğin kişiler.</p>
     <div id="matchesContent"><div class="empty-state">Eşleşmelerini görmek için giriş yap.</div></div>
+  </div>
+</div>
+
+<!-- Kaydırmalı keşif -->
+<div class="modalback" id="swipeModal">
+  <div class="modal swipe-modal" role="dialog" aria-labelledby="swipeHeading">
+    <button class="close" id="closeSwipe" type="button" aria-label="Kapat">×</button>
+    <div class="eyebrow">KAYDIRARAK KEŞFET</div>
+    <h2 id="swipeHeading">Kiminle izlemek istersin?</h2>
+    <p class="swipe-hint">Sağa kaydır: ilgileniyorum · Sola kaydır: geç. Klavyede ← → tuşları da çalışır.</p>
+    <div class="swipe-deck" id="swipeDeck" aria-live="polite"></div>
+    <div class="swipe-controls" id="swipeControls">
+      <button class="swipe-btn skip" id="swipeSkip" type="button" aria-label="Geç">✕</button>
+      <button class="swipe-btn undo" id="swipeUndo" type="button" aria-label="Son geçtiğini geri al" disabled>↺</button>
+      <button class="swipe-btn like" id="swipeLike" type="button" aria-label="İlgileniyorum">♥</button>
+    </div>
   </div>
 </div>
 
