@@ -129,7 +129,7 @@
       </section>
     </div>
 
-    <div class="footerhint">FIYOMO · İSTANBUL PİLOT BETA · Harita verisi © OpenStreetMap katkıcıları · Film verisi ve afişler <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>'den alınır; FIYOMO, TMDB tarafından onaylanmış değildir.</div>
+    <div class="footerhint">FIYOMO · İSTANBUL PİLOT BETA · Harita verisi © OpenStreetMap katkıcıları · Film verisi ve afişler <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>'den alınır; FIYOMO, TMDB tarafından onaylanmış değildir. · <a href="/gizlilik/">Gizlilik ve KVKK</a> · <a href="/kosullar/">Kullanım koşulları</a> · FIYOMO, <a href="https://mentorise.net/" target="_blank" rel="noopener">Mentorise Ltd</a>'nin bir girişimidir.</div>
   </main>
 
   <!-- Mobil alt bar -->
@@ -193,8 +193,10 @@
 <div class="field auth-hidden" id="nameField"><label for="authName">Adın</label><input id="authName" type="text" autocomplete="name" placeholder="Adın"></div>
 <div class="field"><label for="authEmail">E-posta adresi</label><input id="authEmail" type="email" autocomplete="email" required placeholder="sen@ornek.com"></div>
 <div class="field"><label for="authPassword">Şifre</label><input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="En az 6 karakter"></div>
+<label class="auth-hidden auth-consent" id="consentField"><input type="checkbox" id="authConsent"> <span>18 yaşından büyüğüm; <a href="/kosullar/" target="_blank">Kullanım Koşulları</a>'nı kabul ediyor ve <a href="/gizlilik/" target="_blank">Gizlilik ve KVKK Aydınlatma Metni</a>'ni okudum.</span></label>
 <button class="submit" id="authSubmit" type="submit">Giriş yap</button>
 </form>
+<p class="auth-legal">Google ile devam ederek 18 yaşından büyük olduğunu ve <a href="/kosullar/" target="_blank">Kullanım Koşulları</a> ile <a href="/gizlilik/" target="_blank">Gizlilik Metni</a>'ni kabul ettiğini onaylarsın.</p>
 <p class="auth-message" id="authMessage" role="status" aria-live="polite"></p>
 <button class="auth-signout auth-hidden" id="signOutBtn" type="button">Çıkış yap</button>
 </div></div>
