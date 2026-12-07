@@ -42,6 +42,7 @@
       <a class="active" href="#discover">Keşfet</a>
       <a href="#map">Harita</a>
       <a href="#dates">Planlar</a>
+      <a href="#community">Topluluk</a>
       <a href="#matches" id="navMatches">Eşleşmeler</a>
     </nav>
 
@@ -139,6 +140,18 @@
       </section>
     </div>
 
+    <!-- Topluluk: film yorumları (Faz 2) -->
+    <section class="panel community" id="community">
+      <div class="panelhead community-head">
+        <div>
+          <h2>🎬 Topluluk yorumları</h2>
+          <span>FIYOMO üyelerinin izledikleri filmler hakkında yazdıkları</span>
+        </div>
+        <button class="create review-open" id="openReview" type="button">⭐ Film yorumla</button>
+      </div>
+      <div class="review-feed" id="reviewFeed"><div class="empty-state">Yorumları görmek için giriş yap.</div></div>
+    </section>
+
     <div class="footerhint">FIYOMO · İSTANBUL PİLOT BETA · Harita verisi © OpenStreetMap katkıcıları · Film verisi ve afişler <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>'den alınır; FIYOMO, TMDB tarafından onaylanmış değildir. · <a href="/gizlilik/">Gizlilik ve KVKK</a> · <a href="/kosullar/">Kullanım koşulları</a> · FIYOMO, <a href="https://mentorise.net/" target="_blank" rel="noopener">Mentorise Ltd</a>'nin bir girişimidir.</div>
   </main>
 
@@ -220,6 +233,53 @@
     <h2>Eşleşmeler ve ilgiler</h2>
     <p>Planlarına ilgi gösterenler ve eşleştiğin kişiler.</p>
     <div id="matchesContent"><div class="empty-state">Eşleşmelerini görmek için giriş yap.</div></div>
+  </div>
+</div>
+
+<!-- Film yorumu yaz -->
+<div class="modalback" id="reviewModal">
+  <div class="modal review-modal" role="dialog" aria-labelledby="reviewHeading">
+    <button class="close" id="closeReview" type="button" aria-label="Kapat">×</button>
+    <div class="eyebrow">FİLM YORUMU</div>
+    <h2 id="reviewHeading">Hangi filmi izledin?</h2>
+    <div class="review-film" id="reviewFilm" hidden></div>
+    <div class="fav-search" id="reviewSearchWrap">
+      <input id="reviewSearch" type="search" maxlength="60" autocomplete="off" placeholder="Film ara: Yıldızlararası, Kış Uykusu…" aria-controls="reviewResults">
+      <div class="fav-results" id="reviewResults" role="listbox" hidden></div>
+    </div>
+    <div class="review-form" id="reviewForm" hidden>
+      <div class="star-picker" id="starPicker" role="radiogroup" aria-label="Puanın">
+        <button type="button" role="radio" data-v="1" aria-label="1 yıldız">★</button>
+        <button type="button" role="radio" data-v="2" aria-label="2 yıldız">★</button>
+        <button type="button" role="radio" data-v="3" aria-label="3 yıldız">★</button>
+        <button type="button" role="radio" data-v="4" aria-label="4 yıldız">★</button>
+        <button type="button" role="radio" data-v="5" aria-label="5 yıldız">★</button>
+        <span class="star-label" id="starLabel">Puan ver</span>
+      </div>
+      <textarea id="reviewText" maxlength="500" rows="4" placeholder="Ne düşündün? (isteğe bağlı — spoiler vermemeye çalış 🙂)"></textarea>
+      <div class="review-count" id="reviewCount">0/500</div>
+      <div class="profile-actions">
+        <button class="submit" id="saveReview" type="button">Yorumu paylaş</button>
+        <button class="profile-secondary" id="deleteReview" type="button" hidden>Sil</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Film sayfası -->
+<div class="modalback" id="filmModal">
+  <div class="modal film-modal" role="dialog" aria-labelledby="filmTitle">
+    <button class="close" id="closeFilm" type="button" aria-label="Kapat">×</button>
+    <div class="film-hero">
+      <div class="film-poster" id="filmPoster"></div>
+      <div>
+        <div class="eyebrow">FİLM</div>
+        <h2 id="filmTitle">Film</h2>
+        <div class="film-stats" id="filmStats"></div>
+        <button class="match-accept film-review-btn" id="filmReviewBtn" type="button">⭐ Yorumla</button>
+      </div>
+    </div>
+    <div class="review-feed compact" id="filmReviews"></div>
   </div>
 </div>
 
@@ -337,6 +397,10 @@
         </div>
       </div>
       <p class="profile-help">Türleri ve dilleri virgülle ayır. Favori filmlerin profilinde afişleriyle görünür ve ortak zevkleri bulmamıza yardım eder. Kesin konumun burada istenmez.</p>
+      <div class="my-reviews">
+        <strong>🎬 Yorumladığın filmler <span id="myReviewCount"></span></strong>
+        <div class="my-reviews-list" id="myReviews"><span class="fav-empty">Henüz film yorumlamadın.</span></div>
+      </div>
       <div class="notify-row">
         <div>
           <strong>🔔 Bildirimler</strong>

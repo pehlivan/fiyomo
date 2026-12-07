@@ -232,6 +232,7 @@ function profileNotice(message, type = '') {
 function openProfile() {
   if (!auth.currentUser) { setMode('login'); openAuth(); return; }
   profileModal.classList.add('show');
+  loadMyReviews();
 }
 function closeProfile() { profileModal.classList.remove('show'); }
 function splitCsv(value) {
@@ -1521,6 +1522,7 @@ onAuthStateChanged(auth, async user => {
   }
   runStartAction(user);
   syncNotifications(user);
+  startReviews(user);
 });
 
 // ───────── PWA (Faz 2) ─────────
@@ -1746,4 +1748,443 @@ async function notifyEvent(type, payload) {
       keepalive: true
     });
   } catch (error) { console.warn('Notify failed:', error); }
+}
+
+// ───────── Film yorumları ve topluluk (Faz 2) ─────────
+// reviews/{filmId}_{uid}: kişi başına film başına bir yorum. Beğeniler reviews/{id}/likes/{uid} + likeCount sayacı.
+const reviewFeed = document.getElementById('reviewFeed');
+const reviewModal = document.getElementById('reviewModal');
+const reviewFilmBox = document.getElementById('reviewFilm');
+const reviewSearchWrap = document.getElementById('reviewSearchWrap');
+const reviewSearch = document.getElementById('reviewSearch');
+const reviewResults = document.getElementById('reviewResults');
+const reviewForm = document.getElementById('reviewForm');
+const starPicker = document.getElementById('starPicker');
+const starLabel = document.getElementById('starLabel');
+const reviewText = document.getElementById('reviewText');
+const reviewCount = document.getElementById('reviewCount');
+const saveReviewBtn = document.getElementById('saveReview');
+const deleteReviewBtn = document.getElementById('deleteReview');
+const filmModal = document.getElementById('filmModal');
+const STAR_TEXT = ['Puan ver', 'Beğenmedim', 'Fena değil', 'İyiydi', 'Çok iyi', 'Muhteşem'];
+const PHOTO_OK = /^https:\/\/(lh\d+\.googleusercontent\.com|firebasestorage\.googleapis\.com)\//;
+let stopReviewFeed = null;
+let reviewFilm = null;      // {id, title, year, poster}
+let reviewRating = 0;
+let reviewExists = false;
+let openFilmData = null;
+const likeState = new Map(); // reviewId → true/false (benim beğenim)
+
+function relTime(t) {
+  const ms = tsMillis(t);
+  if (!ms) return 'az önce';
+  const s = Math.max(0, (Date.now() - ms) / 1000);
+  if (s < 60) return 'az önce';
+  if (s < 3600) return `${Math.floor(s / 60)} dk önce`;
+  if (s < 86400) return `${Math.floor(s / 3600)} sa önce`;
+  if (s < 86400 * 7) return `${Math.floor(s / 86400)} gün önce`;
+  return new Date(ms).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+function starsText(n) { return '★'.repeat(n) + '☆'.repeat(5 - n); }
+function filmOf(r) { return { id: r.movieId, title: r.movieTitle, year: r.movieYear || '', poster: r.moviePoster || '' }; }
+
+function startReviews(user) {
+  if (stopReviewFeed) { stopReviewFeed(); stopReviewFeed = null; }
+  likeState.clear();
+  if (!user) {
+    reviewFeed.replaceChildren(emptyState('Yorumları görmek için giriş yap.'));
+    reviewModal.classList.remove('show');
+    filmModal.classList.remove('show');
+    return;
+  }
+  reviewFeed.replaceChildren(emptyState('Yorumlar yükleniyor…'));
+  stopReviewFeed = onSnapshot(query(collection(db, 'reviews'), orderBy('createdAt', 'desc'), limit(30)), snap => {
+    const items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    reviewFeed.replaceChildren();
+    if (!items.length) { reviewFeed.append(emptyState('Henüz yorum yok. İzlediğin bir filmi ilk sen yorumla!')); return; }
+    items.forEach(r => reviewFeed.append(reviewCard(r)));
+  }, error => {
+    console.error('Review feed error:', error);
+    reviewFeed.replaceChildren(emptyState('Yorumlar yüklenemedi. Sayfayı yenilemeyi dene.'));
+  });
+}
+
+function reviewCard(r, { compact = false } = {}) {
+  const me = auth.currentUser?.uid;
+  const own = r.uid === me;
+  const card = document.createElement('article');
+  card.className = 'review-card' + (compact ? ' compact' : '');
+
+  if (!compact) {
+    const poster = document.createElement('button');
+    poster.type = 'button';
+    poster.className = 'review-poster';
+    poster.setAttribute('aria-label', `${r.movieTitle} film sayfası`);
+    poster.append(posterThumb(filmOf(r), 'review-poster-img'));
+    poster.onclick = () => openFilm(filmOf(r));
+    card.append(poster);
+  }
+
+  const body = document.createElement('div');
+  body.className = 'review-body';
+  if (!compact) {
+    const title = document.createElement('button');
+    title.type = 'button';
+    title.className = 'review-title';
+    title.textContent = r.movieTitle + (r.movieYear ? ` (${r.movieYear})` : '');
+    title.onclick = () => openFilm(filmOf(r));
+    body.append(title);
+  }
+  const stars = document.createElement('div');
+  stars.className = 'review-stars';
+  stars.textContent = starsText(Math.min(5, Math.max(1, r.rating || 1)));
+  stars.setAttribute('aria-label', `${r.rating} / 5 yıldız`);
+  body.append(stars);
+  if (r.text) {
+    const p = document.createElement('p');
+    p.className = 'review-text';
+    p.textContent = r.text;
+    body.append(p);
+  }
+
+  const foot = document.createElement('div');
+  foot.className = 'review-foot';
+  const author = document.createElement('span');
+  author.className = 'review-author';
+  const avatar = document.createElement('span');
+  avatar.className = 'review-avatar';
+  if (r.authorPhoto && PHOTO_OK.test(r.authorPhoto)) {
+    const img = document.createElement('img');
+    img.src = r.authorPhoto; img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
+    avatar.append(img);
+  } else avatar.textContent = initials(r.authorName);
+  const who = document.createElement('span');
+  who.textContent = `${own ? 'Sen' : (r.authorName || 'FIYOMO üyesi')} · ${relTime(r.createdAt)}`;
+  author.append(avatar, who);
+
+  const actions = document.createElement('span');
+  actions.className = 'review-actions';
+  const like = document.createElement('button');
+  like.type = 'button';
+  like.className = 'review-like';
+  let count = Math.max(0, r.likeCount || 0);
+  const paint = liked => {
+    like.classList.toggle('liked', !!liked);
+    like.textContent = `${liked ? '♥' : '♡'} ${count}`;
+    like.setAttribute('aria-pressed', liked ? 'true' : 'false');
+  };
+  paint(likeState.get(r.id));
+  if (own) { like.disabled = true; like.title = 'Kendi yorumunu beğenemezsin'; }
+  else {
+    like.title = 'Beğen';
+    if (!likeState.has(r.id) && me) {
+      getDoc(doc(db, 'reviews', r.id, 'likes', me)).then(s => { likeState.set(r.id, s.exists()); paint(s.exists()); }).catch(() => {});
+    }
+    like.onclick = async () => {
+      if (like.dataset.busy) return;
+      like.dataset.busy = '1';
+      const liked = !!likeState.get(r.id);
+      likeState.set(r.id, !liked);
+      count += liked ? -1 : 1;
+      paint(!liked);
+      try {
+        const batch = writeBatch(db);
+        const likeRef = doc(db, 'reviews', r.id, 'likes', me);
+        if (liked) batch.delete(likeRef);
+        else batch.set(likeRef, { uid: me, createdAt: serverTimestamp() });
+        batch.update(doc(db, 'reviews', r.id), { likeCount: increment(liked ? -1 : 1) });
+        await batch.commit();
+      } catch (error) {
+        console.error('Like failed:', error);
+        likeState.set(r.id, liked);
+        count += liked ? 1 : -1;
+        paint(liked);
+        showToast('Beğeni kaydedilemedi. Lütfen tekrar dene.');
+      } finally { delete like.dataset.busy; }
+    };
+  }
+  actions.append(like);
+
+  if (own) {
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'review-mini';
+    edit.textContent = 'Düzenle';
+    edit.onclick = () => { filmModal.classList.remove('show'); openReview(filmOf(r)); };
+    actions.append(edit);
+  } else {
+    const report = document.createElement('button');
+    report.type = 'button';
+    report.className = 'review-mini';
+    report.textContent = '⚑';
+    report.title = 'Uygunsuz yorumu bildir';
+    report.setAttribute('aria-label', 'Uygunsuz yorumu bildir');
+    report.onclick = async () => {
+      if (!confirm('Bu yorumu uygunsuz olarak bildirmek istiyor musun? Ekibimiz inceleyecek.')) return;
+      try {
+        await addDoc(collection(db, 'reports'), { reporterUid: me, reportedUid: r.uid, reviewId: r.id, reason: 'inappropriate', createdAt: serverTimestamp() });
+        report.disabled = true;
+        showToast('Teşekkürler, yorumu inceleyeceğiz.');
+      } catch (error) {
+        console.error('Review report failed:', error);
+        showToast('Bildirim gönderilemedi. Lütfen tekrar dene.');
+      }
+    };
+    actions.append(report);
+  }
+  foot.append(author, actions);
+  body.append(foot);
+  card.append(body);
+  return card;
+}
+
+// ── Yorum yazma ──
+function setRating(v) {
+  reviewRating = v;
+  starPicker.querySelectorAll('button').forEach(b => {
+    const on = Number(b.dataset.v) <= v;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', Number(b.dataset.v) === v ? 'true' : 'false');
+  });
+  starLabel.textContent = STAR_TEXT[v];
+}
+starPicker.querySelectorAll('button').forEach(b => b.addEventListener('click', () => setRating(Number(b.dataset.v))));
+reviewText.addEventListener('input', () => { reviewCount.textContent = `${reviewText.value.length}/500`; });
+
+function closeReviewResults() { reviewResults.hidden = true; reviewResults.replaceChildren(); }
+function resetReviewModal() {
+  reviewFilm = null; reviewExists = false;
+  reviewFilmBox.hidden = true; reviewFilmBox.replaceChildren();
+  reviewSearchWrap.hidden = false; reviewSearch.value = '';
+  closeReviewResults();
+  reviewForm.hidden = true;
+  reviewText.value = ''; reviewCount.textContent = '0/500';
+  setRating(0);
+  deleteReviewBtn.hidden = true;
+  saveReviewBtn.textContent = 'Yorumu paylaş';
+  saveReviewBtn.disabled = false;
+  document.getElementById('reviewHeading').textContent = 'Hangi filmi izledin?';
+}
+function openReview(film = null) {
+  if (!auth.currentUser) { window.dispatchEvent(new Event('fiyomoAuthRequired')); return; }
+  resetReviewModal();
+  reviewModal.classList.add('show');
+  if (film && Number.isInteger(film.id)) selectReviewFilm(film);
+  else setTimeout(() => reviewSearch.focus(), 50);
+}
+function closeReview() { reviewModal.classList.remove('show'); closeReviewResults(); }
+
+async function selectReviewFilm(film) {
+  reviewFilm = { id: film.id, title: String(film.title || '').slice(0, 200), year: String(film.year || '').slice(0, 4), poster: tmdbPoster(film.poster) ? film.poster : '' };
+  closeReviewResults();
+  reviewSearchWrap.hidden = true;
+  const label = document.createElement('div');
+  const t = document.createElement('strong');
+  t.textContent = reviewFilm.title;
+  const y = document.createElement('small');
+  y.textContent = reviewFilm.year;
+  label.append(t, y);
+  const change = document.createElement('button');
+  change.type = 'button';
+  change.className = 'review-mini';
+  change.textContent = 'Değiştir';
+  change.onclick = () => { resetReviewModal(); reviewSearch.focus(); };
+  reviewFilmBox.replaceChildren(posterThumb(reviewFilm), label, change);
+  reviewFilmBox.hidden = false;
+  document.getElementById('reviewHeading').textContent = 'Puanın ve yorumun';
+  reviewForm.hidden = false;
+  saveReviewBtn.disabled = true;
+  try {
+    const snap = await getDoc(doc(db, 'reviews', `${reviewFilm.id}_${auth.currentUser.uid}`));
+    if (reviewFilm?.id !== film.id) return;
+    reviewExists = snap.exists();
+    if (reviewExists) {
+      const d = snap.data();
+      setRating(d.rating || 0);
+      reviewText.value = d.text || '';
+      reviewCount.textContent = `${reviewText.value.length}/500`;
+      saveReviewBtn.textContent = 'Güncelle';
+      deleteReviewBtn.hidden = false;
+    }
+  } catch (error) { console.warn('Review load failed:', error); }
+  saveReviewBtn.disabled = false;
+}
+
+let reviewTimer = null, reviewSeq = 0;
+async function searchReviewFilms(q) {
+  const seq = ++reviewSeq;
+  try {
+    const r = await fetch(`/api/search-movie?q=${encodeURIComponent(q)}`);
+    const data = await r.json();
+    if (seq !== reviewSeq) return;
+    const movies = (Array.isArray(data.movies) ? data.movies : []).filter(m => Number.isInteger(m.id));
+    reviewResults.replaceChildren();
+    if (!movies.length) {
+      reviewResults.append(Object.assign(document.createElement('div'), { className: 'fav-note', textContent: r.ok ? 'Sonuç bulunamadı. Farklı bir ad dene.' : 'Arama şu an çalışmıyor. Biraz sonra tekrar dene.' }));
+    }
+    movies.forEach(m => {
+      const opt = document.createElement('button');
+      opt.type = 'button';
+      opt.className = 'fav-option';
+      opt.setAttribute('role', 'option');
+      const label = document.createElement('span');
+      const t = document.createElement('strong');
+      t.textContent = m.title;
+      const y = document.createElement('small');
+      y.textContent = m.year || '';
+      label.append(t, y);
+      opt.append(posterThumb(m), label);
+      opt.onclick = () => selectReviewFilm(m);
+      reviewResults.append(opt);
+    });
+    reviewResults.hidden = false;
+  } catch { if (seq === reviewSeq) closeReviewResults(); }
+}
+reviewSearch.addEventListener('input', () => {
+  clearTimeout(reviewTimer);
+  const q = reviewSearch.value.trim();
+  if (q.length < 2) { reviewSeq++; closeReviewResults(); return; }
+  reviewTimer = setTimeout(() => searchReviewFilms(q), 300);
+});
+reviewSearch.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeReviewResults();
+  if (e.key === 'Enter') { e.preventDefault(); reviewResults.querySelector('.fav-option')?.click(); }
+});
+
+saveReviewBtn.addEventListener('click', async () => {
+  const user = auth.currentUser;
+  if (!user || !reviewFilm) return;
+  if (!reviewRating) { showToast('Önce 1–5 arası puan ver.'); return; }
+  const text = reviewText.value.trim().slice(0, 500);
+  const photo = PHOTO_OK.test(user.photoURL || '') && user.photoURL.length <= 2048 ? user.photoURL : '';
+  const fields = {
+    movieTitle: reviewFilm.title || 'Film',
+    movieYear: reviewFilm.year,
+    moviePoster: reviewFilm.poster,
+    authorName: String(currentProfile?.displayName || user.displayName || 'FIYOMO Üyesi').trim().slice(0, 80) || 'FIYOMO Üyesi',
+    authorPhoto: photo,
+    rating: reviewRating,
+    text,
+    updatedAt: serverTimestamp()
+  };
+  const ref = doc(db, 'reviews', `${reviewFilm.id}_${user.uid}`);
+  saveReviewBtn.disabled = true;
+  try {
+    if (reviewExists) await updateDoc(ref, fields);
+    else await setDoc(ref, { ...fields, movieId: reviewFilm.id, uid: user.uid, likeCount: 0, createdAt: serverTimestamp() });
+    showToast(reviewExists ? 'Yorumun güncellendi.' : 'Yorumun paylaşıldı!');
+    const film = reviewFilm;
+    closeReview();
+    if (filmModal.classList.contains('show') && openFilmData?.id === film.id) openFilm(film);
+  } catch (error) {
+    console.error('Review save failed:', error);
+    showToast('Yorum kaydedilemedi. Lütfen tekrar dene.');
+    saveReviewBtn.disabled = false;
+  }
+});
+deleteReviewBtn.addEventListener('click', async () => {
+  const user = auth.currentUser;
+  if (!user || !reviewFilm || !reviewExists) return;
+  if (!confirm('Bu yorumu silmek istediğine emin misin?')) return;
+  try {
+    const film = reviewFilm;
+    await deleteDoc(doc(db, 'reviews', `${film.id}_${user.uid}`));
+    showToast('Yorumun silindi.');
+    closeReview();
+    if (filmModal.classList.contains('show') && openFilmData?.id === film.id) openFilm(film);
+  } catch (error) {
+    console.error('Review delete failed:', error);
+    showToast('Yorum silinemedi. Lütfen tekrar dene.');
+  }
+});
+document.getElementById('openReview').addEventListener('click', () => openReview());
+document.getElementById('closeReview').addEventListener('click', closeReview);
+reviewModal.addEventListener('click', e => { if (e.target === reviewModal) closeReview(); });
+document.addEventListener('click', e => { if (!reviewResults.hidden && !e.target.closest('#reviewSearchWrap')) closeReviewResults(); });
+
+// ── Film sayfası ──
+async function openFilm(film) {
+  if (!auth.currentUser) { window.dispatchEvent(new Event('fiyomoAuthRequired')); return; }
+  if (!Number.isInteger(film?.id)) return;
+  openFilmData = film;
+  const posterBox = document.getElementById('filmPoster');
+  const url = tmdbPoster(film.poster, 'w185');
+  if (url) { const img = document.createElement('img'); img.src = url; img.alt = ''; posterBox.replaceChildren(img); }
+  else posterBox.textContent = '🎬';
+  document.getElementById('filmTitle').textContent = film.title + (film.year ? ` (${film.year})` : '');
+  const stats = document.getElementById('filmStats');
+  stats.textContent = 'Yükleniyor…';
+  const list = document.getElementById('filmReviews');
+  list.replaceChildren();
+  filmModal.classList.add('show');
+  try {
+    const snap = await getDocs(query(collection(db, 'reviews'), where('movieId', '==', film.id), limit(200)));
+    if (openFilmData?.id !== film.id) return;
+    const items = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (b.likeCount || 0) - (a.likeCount || 0) || tsMillis(b.createdAt) - tsMillis(a.createdAt));
+    const mine = items.some(r => r.uid === auth.currentUser?.uid);
+    document.getElementById('filmReviewBtn').textContent = mine ? '✎ Yorumunu düzenle' : '⭐ Yorumla';
+    if (!items.length) {
+      stats.textContent = 'Henüz yorum yok';
+      list.append(emptyState('Bu filmi ilk yorumlayan sen ol!'));
+      return;
+    }
+    const avg = items.reduce((s, r) => s + (r.rating || 0), 0) / items.length;
+    stats.replaceChildren();
+    const big = document.createElement('strong');
+    big.textContent = `★ ${avg.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`;
+    const small = document.createElement('span');
+    small.textContent = ` / 5 · ${items.length} yorum`;
+    stats.append(big, small);
+    items.forEach(r => list.append(reviewCard(r, { compact: true })));
+  } catch (error) {
+    console.error('Film reviews failed:', error);
+    stats.textContent = '';
+    list.append(emptyState('Yorumlar yüklenemedi.'));
+  }
+}
+function closeFilm() { filmModal.classList.remove('show'); openFilmData = null; }
+document.getElementById('closeFilm').addEventListener('click', closeFilm);
+filmModal.addEventListener('click', e => { if (e.target === filmModal) closeFilm(); });
+document.getElementById('filmReviewBtn').addEventListener('click', () => { const f = openFilmData; closeFilm(); if (f) openReview(f); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (reviewModal.classList.contains('show')) closeReview();
+  else if (filmModal.classList.contains('show')) closeFilm();
+});
+
+// ── Profil: yorumladığın filmler ──
+async function loadMyReviews() {
+  const box = document.getElementById('myReviews');
+  const countEl = document.getElementById('myReviewCount');
+  const uid = auth.currentUser?.uid;
+  if (!box || !uid) return;
+  try {
+    const snap = await getDocs(query(collection(db, 'reviews'), where('uid', '==', uid), limit(100)));
+    const items = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt));
+    countEl.textContent = items.length ? `(${items.length})` : '';
+    box.replaceChildren();
+    if (!items.length) {
+      box.append(Object.assign(document.createElement('span'), { className: 'fav-empty', textContent: 'Henüz film yorumlamadın.' }));
+      return;
+    }
+    items.forEach(r => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'my-review';
+      b.title = `${r.movieTitle} — düzenle`;
+      const t = document.createElement('span');
+      t.className = 'my-review-title';
+      t.textContent = r.movieTitle;
+      const s = document.createElement('span');
+      s.className = 'my-review-stars';
+      s.textContent = '★'.repeat(r.rating || 0);
+      b.append(posterThumb(filmOf(r), 'my-review-poster'), t, s);
+      b.onclick = () => { closeProfile(); openReview(filmOf(r)); };
+      box.append(b);
+    });
+  } catch (error) {
+    console.warn('My reviews failed:', error);
+    countEl.textContent = '';
+  }
 }

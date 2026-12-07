@@ -290,6 +290,71 @@ service cloud.firestore {
       }
     }
 
+    // ───────── reviews (Faz 2: film yorumları) ─────────
+    // Belge kimliği "<movieId>_<uid>": kişi başına film başına tek yorum.
+    // likeCount yalnızca beğeni belgesiyle aynı toplu yazmada ±1 değişebilir.
+    function okPosterPath(v) {
+      return v == '' || (v is string && v.size() <= 100 && v.matches('/[A-Za-z0-9_-]+[.](jpg|jpeg|png|webp)'));
+    }
+    function validReview(reviewId, d) {
+      return d.keys().hasOnly(['movieId', 'movieTitle', 'movieYear', 'moviePoster', 'uid', 'authorName',
+                               'authorPhoto', 'rating', 'text', 'likeCount', 'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['movieId', 'movieTitle', 'uid', 'authorName', 'rating', 'likeCount', 'createdAt', 'updatedAt'])
+        && d.uid == request.auth.uid
+        && d.movieId is int && d.movieId > 0
+        && reviewId == string(d.movieId) + '_' + request.auth.uid
+        && str(d.movieTitle, 1, 200)
+        && optStr(d, 'movieYear', 4)
+        && (!('moviePoster' in d) || okPosterPath(d.moviePoster))
+        && str(d.authorName, 1, 80)
+        && (!('authorPhoto' in d) || okPhoto(d.authorPhoto))
+        && d.rating is int && d.rating >= 1 && d.rating <= 5
+        && optStr(d, 'text', 500)
+        && d.likeCount is int && d.likeCount >= 0
+        && d.updatedAt == request.time;
+    }
+    function reviewPath(reviewId) { return /databases/$(database)/documents/reviews/$(reviewId); }
+
+    match /reviews/{reviewId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && validReview(reviewId, request.resource.data)
+        && request.resource.data.likeCount == 0
+        && request.resource.data.createdAt == request.time;
+
+      function ownerEdit() {
+        let d = request.resource.data;
+        return resource.data.uid == request.auth.uid
+          && validReview(reviewId, d)
+          && d.likeCount == resource.data.likeCount
+          && d.createdAt == resource.data.createdAt
+          && d.movieId == resource.data.movieId;
+      }
+      function likePath() { return /databases/$(database)/documents/reviews/$(reviewId)/likes/$(request.auth.uid); }
+      function likeCounter() {
+        let before = resource.data.likeCount;
+        let after = request.resource.data.likeCount;
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likeCount'])
+          && resource.data.uid != request.auth.uid
+          && ((after == before + 1 && !exists(likePath()) && existsAfter(likePath()))
+           || (after == before - 1 && exists(likePath()) && !existsAfter(likePath())));
+      }
+      allow update: if signedIn() && (ownerEdit() || likeCounter());
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+
+      match /likes/{userId} {
+        allow read: if signedIn();
+        allow create: if isUser(userId)
+          && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+          && request.resource.data.uid == userId
+          && request.resource.data.createdAt == request.time
+          && getAfter(reviewPath(reviewId)).data.likeCount == get(reviewPath(reviewId)).data.likeCount + 1;
+        allow delete: if isUser(userId)
+          && getAfter(reviewPath(reviewId)).data.likeCount == get(reviewPath(reviewId)).data.likeCount - 1;
+      }
+    }
+
     // ───────── reports (Faz 1) ─────────
     // Yalnızca oluşturulur; istemciler okuyamaz (Firebase Console'dan incelenir).
     match /reports/{reportId} {
@@ -299,8 +364,13 @@ service cloud.firestore {
           && request.auth.uid in m.participantUids
           && d.reportedUid in m.participantUids;
       }
+      // Faz 2: yorum şikâyeti — yorum gerçekten şikâyet edilen kişiye ait olmalı.
+      function reportReviewOk(d) {
+        return d.reviewId is string && d.reviewId.size() <= 200
+          && get(/databases/$(database)/documents/reviews/$(d.reviewId)).data.uid == d.reportedUid;
+      }
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['reporterUid', 'reportedUid', 'matchId', 'reason', 'details', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['reporterUid', 'reportedUid', 'matchId', 'reviewId', 'reason', 'details', 'createdAt'])
         && request.resource.data.keys().hasAll(['reporterUid', 'reportedUid', 'reason', 'createdAt'])
         && request.resource.data.reporterUid == request.auth.uid
         && request.resource.data.reportedUid is string
@@ -308,7 +378,8 @@ service cloud.firestore {
         && request.resource.data.reason in ['harassment', 'fake', 'spam', 'inappropriate', 'safety', 'other']
         && optStr(request.resource.data, 'details', 1000)
         && request.resource.data.createdAt == request.time
-        && (!('matchId' in request.resource.data) || reportMatchOk(request.resource.data));
+        && (!('matchId' in request.resource.data) || reportMatchOk(request.resource.data))
+        && (!('reviewId' in request.resource.data) || reportReviewOk(request.resource.data));
       allow read, update, delete: if false;
     }
   }
