@@ -242,3 +242,8 @@ a { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Faz 3: davet bağlantısıyla gelen ziyaretçiye not */
+.invite-note{display:inline-flex;align-items:center;gap:8px;margin:0 0 16px;padding:7px 14px 7px 10px;border-radius:999px;background:#FF5C5C1f;color:#FF5C5C;font-size:13px;font-weight:700}
+.invite-note[hidden]{display:none}
+.invite-note svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}

@@ -39,6 +39,7 @@
     <div class="hero-glow" aria-hidden="true"></div>
     <div class="wrap hero-grid">
       <div class="hero-copy">
+        <p class="invite-note" id="inviteNote" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><circle cx="16.5" cy="8" r="3.2"/><path d="M2.5 20a5.5 5.5 0 0 1 11 0M12.5 15.2A5.5 5.5 0 0 1 22 19.5"/></svg>Bir arkadaşın seni FIYOMO'ya davet etti</p>
         <h1>Filme <em>tek başına</em> gitme.</h1>
         <p class="lead">İki biletin var ama yanında kimse yok mu? FIYOMO, aynı filmi aynı akşam izlemek isteyen insanları buluşturur. Planını paylaş, eşleş, sinemada buluş.</p>
         <div class="hero-cta">
@@ -218,5 +219,13 @@
   </div>
 </footer>
 
+<script type="module">
+  // Davet bağlantısı (?davet=<uid>): uygulama kaydı tamamlayınca davet edene sayılır.
+  const ref = new URLSearchParams(location.search).get('davet');
+  if (ref && /^[A-Za-z0-9]{20,40}$/.test(ref)) {
+    try { localStorage.setItem('fiyomoRef', JSON.stringify({ uid: ref, at: Date.now() })); } catch {}
+    document.getElementById('inviteNote').hidden = false;
+  }
+</script>
 </body>
 </html>

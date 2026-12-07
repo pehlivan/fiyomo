@@ -63,8 +63,8 @@ export async function buildStats({ db, auth, Timestamp, now = Date.now() }) {
   const nowIso = new Date(now + TZ_OFFSET).toISOString().slice(0, 16);
   const [
     users, profiles, plans, upcomingPlans, interests, matches, chattedMatches, messages,
-    reviews, likes, reports, pushDevices,
-    plansDaily, matchesDaily, reviewsDaily
+    reviews, likes, reports, pushDevices, referrals,
+    plansDaily, matchesDaily, reviewsDaily, referralsDaily
   ] = await Promise.all([
     auth ? authStats(auth, starts, now) : null,
     count(db.collection('publicProfiles')),
@@ -78,30 +78,34 @@ export async function buildStats({ db, auth, Timestamp, now = Date.now() }) {
     count(db.collectionGroup('likes')),
     count(db.collection('reports')),
     count(db.collectionGroup('fcmTokens')),
+    count(db.collection('referrals')),
     dailyCounts(db, Timestamp, 'movieDates', starts),
     dailyCounts(db, Timestamp, 'matches', starts),
-    dailyCounts(db, Timestamp, 'reviews', starts)
+    dailyCounts(db, Timestamp, 'reviews', starts),
+    dailyCounts(db, Timestamp, 'referrals', starts)
   ]);
   const ratio = (a, b) => (b ? Math.round((a / b) * 100) / 100 : 0);
   return {
     generatedAt: new Date(now).toISOString(),
     totals: {
       users: users ? users.total : profiles, profiles, plans, upcomingPlans, interests, matches, chattedMatches,
-      messages, reviews, likes, reports, pushDevices
+      messages, reviews, likes, reports, pushDevices, referrals
     },
     active: users ? { day: users.active1, week: users.active7, month: users.active30 } : null,
     ratios: {
       interestsPerPlan: ratio(interests, plans),
       matchesPerPlan: ratio(matches, plans),
       chattedMatchShare: ratio(chattedMatches, matches),
-      messagesPerChat: ratio(messages, chattedMatches)
+      messagesPerChat: ratio(messages, chattedMatches),
+      referralShare: ratio(referrals, users ? users.total : profiles)
     },
     series: {
       days: starts.map(dayLabel),
       users: users ? users.daily : null,
       plans: plansDaily,
       matches: matchesDaily,
-      reviews: reviewsDaily
+      reviews: reviewsDaily,
+      referrals: referralsDaily
     }
   };
 }

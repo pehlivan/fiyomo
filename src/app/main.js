@@ -1,6 +1,6 @@
 
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
-import { getFirestore, doc, getDoc, setDoc, serverTimestamp, collection, addDoc, onSnapshot, query, orderBy, getDocs, updateDoc, where, writeBatch, increment, limit, deleteField, deleteDoc } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import { getFirestore, doc, getDoc, setDoc, serverTimestamp, collection, addDoc, onSnapshot, query, orderBy, getDocs, updateDoc, where, writeBatch, increment, limit, deleteField, deleteDoc, getCountFromServer } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import {
   getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
   createUserWithEmailAndPassword, signInWithEmailAndPassword,
@@ -233,6 +233,7 @@ function openProfile() {
   if (!auth.currentUser) { setMode('login'); openAuth(); return; }
   profileModal.classList.add('show');
   loadMyReviews();
+  loadInviteCard();
 }
 function closeProfile() { profileModal.classList.remove('show'); }
 function splitCsv(value) {
@@ -269,6 +270,8 @@ async function loadOrCreateProfile(user) {
   const publicProfileRef = doc(db, 'publicProfiles', user.uid);
   const [snap, publicSnap] = await Promise.all([getDoc(profileRef), getDoc(publicProfileRef)]);
   if (snap.exists() || publicSnap.exists()) {
+    // Eski üye davet bağlantısıyla geldiyse kayıt oluşturulmaz.
+    try { localStorage.removeItem(REF_KEY); } catch {}
     currentProfile = { ...(snap.exists() ? snap.data() : {}), ...(publicSnap.exists() ? publicSnap.data() : {}) };
     fillProfileForm(currentProfile, user);
     return;
@@ -308,6 +311,7 @@ async function loadOrCreateProfile(user) {
     setDoc(profileRef, { uid: user.uid, email: user.email || '', createdAt: serverTimestamp(), updatedAt: serverTimestamp() }, { merge: true }),
     setDoc(publicProfileRef, publicProfile, { merge: true })
   ]);
+  recordReferral(user);
   currentProfile = { ...initialProfile, ...publicProfile };
   fillProfileForm(initialProfile, user);
   // First-time users are invited to complete their profile.
@@ -2396,3 +2400,69 @@ async function loadMyReviews() {
     countEl.textContent = '';
   }
 }
+
+// ───────── Faz 3: davet bağlantısı ─────────
+// Bağlantı: https://www.fiyomo.com/?davet=<uid>. Açılış sayfası veya uygulama davet edeni
+// 30 gün saklar; yeni üye ilk profilini oluşturunca referrals/<uid> kaydı bir kez yazılır.
+const REF_KEY = 'fiyomoRef';
+const REF_UID = /^[A-Za-z0-9]{20,40}$/;
+const REF_TTL = 30 * 86400000;
+(() => {
+  const ref = new URLSearchParams(location.search).get('davet');
+  if (ref && REF_UID.test(ref)) {
+    try { localStorage.setItem(REF_KEY, JSON.stringify({ uid: ref, at: Date.now() })); } catch {}
+  }
+})();
+
+async function recordReferral(user) {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(REF_KEY) || 'null'); } catch {}
+  try { localStorage.removeItem(REF_KEY); } catch {}
+  if (!saved || !REF_UID.test(saved.uid || '') || saved.uid === user.uid || Date.now() - (saved.at || 0) > REF_TTL) return;
+  try {
+    await setDoc(doc(db, 'referrals', user.uid), { inviterUid: saved.uid, createdAt: serverTimestamp() });
+  } catch (error) {
+    console.warn('Referral not recorded:', error?.code || error);
+  }
+}
+
+function inviteUrl(uid) { return `${location.origin}/?davet=${uid}`; }
+
+async function loadInviteCard() {
+  const uid = auth.currentUser?.uid;
+  const input = document.getElementById('inviteLink');
+  const status = document.getElementById('inviteStatus');
+  if (!uid || !input) return;
+  input.value = inviteUrl(uid);
+  try {
+    const snap = await getCountFromServer(query(collection(db, 'referrals'), where('inviterUid', '==', uid)));
+    const n = snap.data().count;
+    status.textContent = n
+      ? `${n} arkadaşın senin bağlantınla katıldı. Teşekkürler!`
+      : 'Bağlantını paylaş; arkadaşların katıldığında burada göreceksin.';
+  } catch (error) {
+    console.warn('Invite count failed:', error?.code || error);
+  }
+}
+
+document.getElementById('inviteShare')?.addEventListener('click', async () => {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return;
+  const url = inviteUrl(uid);
+  const button = document.getElementById('inviteShare');
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: 'FIYOMO', text: 'Filme tek başına gitme! FIYOMO\'da birlikte film izleyecek birini bul:', url });
+      return;
+    } catch (error) { if (error?.name === 'AbortError') return; }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    button.textContent = 'Kopyalandı';
+    setTimeout(() => { button.textContent = 'Paylaş'; }, 1800);
+  } catch {
+    const input = document.getElementById('inviteLink');
+    input.select();
+  }
+});
+document.getElementById('inviteLink')?.addEventListener('focus', e => e.target.select());
