@@ -631,6 +631,28 @@
   border-radius:8px;background:var(--coral);color:#fff;font:700 9px/16px 'Poppins',sans-serif;text-align:center}
 #mobileMatches[data-badge]::after{top:2px;right:calc(50% - 22px)}
 
+/* Favori filmler (Faz 1) */
+.fav-count{float:right;font-weight:600;color:#a3989f}
+.fav-list{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.fav-empty{font-size:11px;color:#a3989f}
+.fav-chip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #eadfd8;border-radius:10px;padding:3px 4px 3px 3px;font-size:11px;font-weight:600;color:var(--ink);max-width:100%}
+.fav-chip > span:not(.fav-poster){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}
+.fav-chip button{border:0;background:#f5efeb;color:#6d6270;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:13px;line-height:1;flex-shrink:0}
+.fav-poster{width:22px;height:33px;border-radius:4px;object-fit:cover;background:#f1e8e2;display:grid;place-items:center;font-size:11px;flex-shrink:0}
+.fav-search{position:relative}
+.fav-search input{width:100%}
+.fav-results{position:absolute;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);max-height:280px;overflow-y:auto;z-index:20;padding:4px}
+.fav-results[hidden]{display:none}
+.fav-option{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:6px;border-radius:8px;text-align:left;cursor:pointer;font-family:'Poppins',sans-serif}
+.fav-option:hover,.fav-option:focus{background:#fbf3ee;outline:none}
+.fav-option .fav-poster{width:30px;height:45px}
+.fav-option strong{display:block;font-size:12px;color:var(--ink)}
+.fav-option small{font-size:10px;color:#938891}
+.fav-note{font-size:11px;color:#8a7f88;padding:10px}
+.person-favs{display:flex;align-items:center;gap:4px;margin-top:5px;flex-wrap:wrap}
+.person-fav-poster{width:20px;height:30px;border-radius:3px;object-fit:cover;background:#f1e8e2;display:grid;place-items:center;font-size:10px}
+.common-badge{font-size:9px;font-weight:700;color:#b5403f;background:#ffe9e6;border-radius:999px;padding:3px 8px;margin-right:2px}
+
 /* Sohbet (Faz 1) */
 .chat-modal{display:flex;flex-direction:column;height:min(640px,86vh);padding:18px 18px 14px}
 .chat-head{display:flex;align-items:center;gap:10px;padding-right:34px;padding-bottom:10px;border-bottom:1px solid var(--line)}

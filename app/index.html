@@ -280,9 +280,16 @@
         <div class="field"><label for="profileLanguages">Diller</label><input id="profileLanguages" maxlength="100" placeholder="Türkçe, İngilizce"></div>
         <div class="field full"><label for="profileBio">Hakkımda</label><textarea id="profileBio" maxlength="300" placeholder="Biraz kendinden ve nelerden hoşlandığından bahset..."></textarea></div>
         <div class="field full"><label for="profileGenres">Sevdiğin film türleri</label><input id="profileGenres" maxlength="180" placeholder="Komedi, Bilim kurgu, Dram"></div>
-        <div class="field full"><label for="profileMovies">Favori filmlerin</label><input id="profileMovies" maxlength="180" placeholder="Yıldızlararası, Başlangıç, ..."></div>
+        <div class="field full fav-field">
+          <label for="favSearch">Favori filmlerin <span class="fav-count" id="favCount">0/10</span></label>
+          <div class="fav-list" id="favList" aria-live="polite"></div>
+          <div class="fav-search">
+            <input id="favSearch" type="search" maxlength="60" autocomplete="off" placeholder="Film ara ve ekle: Yıldızlararası, Babam ve Oğlum…" aria-controls="favResults" aria-autocomplete="list">
+            <div class="fav-results" id="favResults" role="listbox" hidden></div>
+          </div>
+        </div>
       </div>
-      <p class="profile-help">Türleri, film adlarını ve dilleri virgülle ayır. Kesin konumun burada istenmez.</p>
+      <p class="profile-help">Türleri ve dilleri virgülle ayır. Favori filmlerin profilinde afişleriyle görünür ve ortak zevkleri bulmamıza yardım eder. Kesin konumun burada istenmez.</p>
       <button class="submit" id="saveProfile" type="submit">Profili kaydet</button>
     </form>
     <p class="auth-message" id="profileMessage" role="status" aria-live="polite"></p>

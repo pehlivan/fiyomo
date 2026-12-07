@@ -53,7 +53,7 @@ service cloud.firestore {
     function validPublicProfile(userId, d) {
       return touched().hasOnly(['uid', 'displayName', 'photoURL', 'age', 'gender', 'city',
                                 'district', 'bio', 'languages', 'favoriteGenres',
-                                'favoriteMovies', 'createdAt', 'updatedAt'])
+                                'favoriteMovies', 'favoriteFilms', 'createdAt', 'updatedAt'])
         && d.get('uid', userId) == userId
         && (!('displayName' in d) || str(d.displayName, 1, 80))
         && (!('photoURL' in d) || okPhoto(d.photoURL))
@@ -64,7 +64,9 @@ service cloud.firestore {
         && optStr(d, 'bio', 300)
         && optList(d, 'languages', 20)
         && optList(d, 'favoriteGenres', 20)
-        && optList(d, 'favoriteMovies', 20);
+        && optList(d, 'favoriteMovies', 20)
+        // Faz 1: TMDB favorileri [{id, title, poster}]; afiş adresi istemcide doğrulanarak kurulur.
+        && optList(d, 'favoriteFilms', 10);
     }
     match /publicProfiles/{userId} {
       allow read: if signedIn();

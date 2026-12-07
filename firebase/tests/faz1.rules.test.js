@@ -102,6 +102,24 @@ describe('match güncelleme', () => {
   });
 });
 
+describe('favori filmler', () => {
+  const films = n => Array.from({ length: n }, (_, i) => ({ id: 100 + i, title: `Film ${i}`, poster: '/abc.jpg' }));
+  const base = { uid: ALICE, displayName: 'Alice', updatedAt: serverTimestamp() };
+  test('10 favori film kaydedilir', async () => {
+    await assertSucceeds(setDoc(doc(db(ALICE), 'publicProfiles', ALICE),
+      { ...base, favoriteFilms: films(10), favoriteMovies: films(10).map(f => f.title) }, { merge: true }));
+  });
+  test('10\'dan fazla favori reddedilir', async () => {
+    await assertFails(setDoc(doc(db(ALICE), 'publicProfiles', ALICE), { ...base, favoriteFilms: films(11) }, { merge: true }));
+  });
+  test('liste olmayan değer reddedilir', async () => {
+    await assertFails(setDoc(doc(db(ALICE), 'publicProfiles', ALICE), { ...base, favoriteFilms: 'Film' }, { merge: true }));
+  });
+  test('başkasının favorileri yazılamaz', async () => {
+    await assertFails(setDoc(doc(db(EVE), 'publicProfiles', ALICE), { ...base, favoriteFilms: films(1) }, { merge: true }));
+  });
+});
+
 describe('reports', () => {
   const report = (extra = {}) => ({ reporterUid: ALICE, reportedUid: HOST, matchId: MATCH,
     reason: 'harassment', details: 'Rahatsız edici mesajlar', createdAt: serverTimestamp(), ...extra });
