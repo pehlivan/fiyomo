@@ -653,6 +653,18 @@
 .person-fav-poster{width:20px;height:30px;border-radius:3px;object-fit:cover;background:#f1e8e2;display:grid;place-items:center;font-size:10px}
 .common-badge{font-size:9px;font-weight:700;color:#b5403f;background:#ffe9e6;border-radius:999px;padding:3px 8px;margin-right:2px}
 
+/* PWA (Faz 2) */
+.install-btn{border:0;border-radius:999px;background:var(--popcorn);color:var(--midnight);font:700 11px 'Poppins',sans-serif;padding:9px 14px;cursor:pointer;white-space:nowrap}
+.install-btn[hidden]{display:none}
+.ios-install{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;display:flex;gap:12px;align-items:center;
+  background:#fff;border-radius:18px;box-shadow:0 18px 50px #1a1a2e33;padding:14px 40px 14px 14px;text-align:left}
+.ios-install[hidden]{display:none}
+.ios-install img{border-radius:11px;flex-shrink:0}
+.ios-install strong{display:block;font-size:13px;color:var(--ink)}
+.ios-install p{margin:3px 0 0;font-size:11px;line-height:1.5;color:#6d6270}
+.ios-install-close{position:absolute;top:8px;right:10px;border:0;background:none;font-size:20px;color:#8a7f88;cursor:pointer}
+@media(max-width:520px){.install-btn{padding:8px 10px;font-size:10px}}
+
 /* Kaydırmalı keşif (Faz 1) */
 .hero-actions{display:flex;flex-direction:column;gap:10px;position:relative;z-index:1}
 .create.swipe-open{background:#fff;color:var(--midnight);box-shadow:0 10px 24px #0002}
