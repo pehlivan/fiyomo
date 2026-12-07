@@ -811,6 +811,16 @@
 .film-stats strong{font-size:20px;color:#f5a623}
 .film-review-btn{border:0;border-radius:10px;padding:9px 14px;font:700 12px 'Poppins',sans-serif;cursor:pointer}
 
+.invite-card{background:var(--midnight,#1A1A2E);color:#fff;border-radius:14px;padding:13px 14px;margin:4px 0 12px}
+.invite-head{display:flex;align-items:center;gap:11px;margin-bottom:10px}
+.invite-ico{flex-shrink:0;width:36px;height:36px;border-radius:11px;background:#FF5C5C26;display:grid;place-items:center}
+.invite-ico svg{width:20px;height:20px;fill:none;stroke:#FF7A7A;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.invite-head strong{display:block;font-size:13px}
+.invite-head small{display:block;font-size:10.5px;color:#ffffffb3;margin-top:2px;line-height:1.4}
+.invite-row{display:flex;gap:8px}
+.invite-row input{flex:1;min-width:0;border:1px solid #ffffff26;background:#ffffff12;color:#fff;border-radius:999px;padding:9px 13px;font:500 11.5px 'Poppins',sans-serif}
+.invite-share{flex-shrink:0;border:0;border-radius:999px;background:#FF5C5C;color:#fff;font:700 12px 'Poppins',sans-serif;padding:9px 16px;cursor:pointer}
+.invite-share:hover{background:#ff4747}
 .my-reviews{background:#fbf6f2;border-radius:12px;padding:11px 12px;margin:4px 0 12px}
 .my-reviews > strong{display:block;font-size:12px;color:var(--ink);margin-bottom:8px}
 .my-reviews-list{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}

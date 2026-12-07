@@ -88,20 +88,20 @@ function render(s) {
     tile('Profil', fmt(T.profiles), 'Profili oluşan üye'),
     tile('Film yorumu', fmt(T.reviews), last7(S.reviews)),
     tile('Yorum beğenisi', fmt(T.likes)),
-    tile('Bildirim açık cihaz', fmt(T.pushDevices)),
-    tile('Şikâyet', fmt(T.reports), T.reports ? 'İncelenmeli' : 'Yok', T.reports ? 'warn' : '')
+    tile('Bildirim açık cihaz', fmt(T.pushDevices)),    tile('Şikâyet', fmt(T.reports), T.reports ? 'İncelenmeli' : 'Yok', T.reports ? 'warn' : '')
   );
   const R = s.ratios;
   $('ratios').replaceChildren(
     tile('Plan başına ilgi', dec(R.interestsPerPlan)),
     tile('Plan başına eşleşme', dec(R.matchesPerPlan)),
     tile('Sohbete dönen eşleşme', pct(R.chattedMatchShare), `${fmt(T.chattedMatches)} / ${fmt(T.matches)}`),
-    tile('Sohbet başına mesaj', dec(R.messagesPerChat))
+    tile('Sohbet başına mesaj', dec(R.messagesPerChat)),
+    tile('Davetle gelen üye payı', pct(R.referralShare), `${fmt(T.referrals ?? 0)} / ${fmt(T.users)}`)
   );
 
   const charts = $('charts');
   charts.replaceChildren();
-  const defs = [['users', 'Yeni üye'], ['plans', 'Yeni film planı'], ['matches', 'Yeni eşleşme'], ['reviews', 'Yeni film yorumu']];
+  const defs = [['users', 'Yeni üye'], ['plans', 'Yeni film planı'], ['matches', 'Yeni eşleşme'], ['reviews', 'Yeni film yorumu'], ['referrals', 'Davetle gelen üye']];
   defs.forEach(([key, title]) => { if (S[key]) charts.append(barChart(title, S.days, S[key])); });
   renderTable(S, defs.filter(([k]) => S[k]));
 }
@@ -192,7 +192,7 @@ function renderTable(S, defs) {
 function downloadCsv() {
   if (!lastStats) return;
   const S = lastStats.series, T = lastStats.totals;
-  const keys = ['users', 'plans', 'matches', 'reviews'].filter(k => S[k]);
+  const keys = ['users', 'plans', 'matches', 'reviews', 'referrals'].filter(k => S[k]);
   const rows = [['gun', ...keys].join(',')];
   S.days.forEach((d, i) => rows.push([d, ...keys.map(k => S[k][i])].join(',')));
   rows.push('', 'toplamlar', ...Object.entries(T).map(([k, v]) => `${k},${v}`));

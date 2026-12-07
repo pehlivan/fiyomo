@@ -7,6 +7,7 @@ rules_version = '2';
 //         (interestCount) ilgilenen kişinin yalnızca ±1 değiştirebilmesi.
 // Faz 1:  `matches/{matchId}/messages` (yalnızca iki katılımcı), eşleşmede son mesaj özeti,
 //         engelleme/engel kaldırma ve yalnızca oluşturulabilen `reports`.
+// Faz 3:  `referrals/{uid}` davet kaydı (yeni üye bir kez oluşturur, davet eden sayar).
 //
 // Test: firebase/ klasöründe `npm test` (Firebase Emulator, demo projesi; canlıya dokunmaz).
 
@@ -44,7 +45,10 @@ service cloud.firestore {
       allow create, update: if isUser(userId)
         && touched().hasOnly(['uid', 'email', 'createdAt', 'updatedAt'])
         && request.resource.data.get('uid', userId) == userId
-        && optStr(request.resource.data, 'email', 320);
+        && optStr(request.resource.data, 'email', 320)
+        // Faz 3: kayıt zamanı sonradan değiştirilemez (davet kaydı ilk güne bağlı).
+        && (resource == null || !('createdAt' in resource.data)
+            || request.resource.data.get('createdAt', null) == resource.data.createdAt);
 
       // Faz 2: bildirim cihaz anahtarları (FCM). Yalnızca sahibi; sunucu Admin SDK ile okur.
       match /fcmTokens/{tokenId} {
@@ -353,6 +357,23 @@ service cloud.firestore {
         allow delete: if isUser(userId)
           && getAfter(reviewPath(reviewId)).data.likeCount == get(reviewPath(reviewId)).data.likeCount - 1;
       }
+    }
+
+    // ───────── referrals (Faz 3: davet bağlantısı) ─────────
+    // Belge kimliği yeni üyenin uid'i: kişi başına tek kayıt, yalnızca hesabın ilk gününde.
+    // Davet eden kişi yalnızca kendisine ait kayıtları sayabilir/okuyabilir.
+    match /referrals/{userId} {
+      allow read: if isUser(userId)
+        || (signedIn() && resource.data.inviterUid == request.auth.uid);
+      allow create: if isUser(userId)
+        && request.resource.data.keys().hasOnly(['inviterUid', 'createdAt'])
+        && str(request.resource.data.inviterUid, 6, 128)
+        && request.resource.data.inviterUid != userId
+        && exists(/databases/$(database)/documents/publicProfiles/$(request.resource.data.inviterUid))
+        && request.resource.data.createdAt == request.time
+        && get(/databases/$(database)/documents/users/$(userId)).data.createdAt > request.time - duration.value(1, 'd');
+      allow update: if false;
+      allow delete: if isUser(userId);
     }
 
     // ───────── reports (Faz 1) ─────────

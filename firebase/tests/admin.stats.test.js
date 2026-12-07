@@ -12,7 +12,7 @@ const DAY = 86400000;
 const at = ms => Timestamp.fromMillis(ms);
 
 async function clearAll() {
-  for (const c of ['movieDates', 'matches', 'reviews', 'reports', 'publicProfiles', 'users']) {
+  for (const c of ['movieDates', 'matches', 'reviews', 'reports', 'publicProfiles', 'users', 'referrals']) {
     const snap = await db.collection(c).get();
     await Promise.all(snap.docs.map(d => db.recursiveDelete(d.ref)));
   }
@@ -68,14 +68,17 @@ describe('Firestore sayımları', () => {
     await db.doc('reviews/1_a/likes/b').set({ uid: 'b' });
     await db.doc('reports/r1').set({ createdAt: at(NOW) });
     await db.doc('users/a/fcmTokens/tok').set({ token: 'tok' });
+    await db.doc('referrals/b').set({ inviterUid: 'a', createdAt: at(NOW - 2 * DAY) });
   });
 
   test('toplamlar, oranlar ve günlük seriler', async () => {
     const s = await buildStats({ db, auth: null, Timestamp, now: NOW });
     assert.deepEqual(s.totals, {
       users: 2, profiles: 2, plans: 2, upcomingPlans: 1, interests: 2, matches: 2, chattedMatches: 1,
-      messages: 2, reviews: 1, likes: 1, reports: 1, pushDevices: 1
+      messages: 2, reviews: 1, likes: 1, reports: 1, pushDevices: 1, referrals: 1
     });
+    assert.equal(s.ratios.referralShare, 0.5);
+    assert.equal(s.series.referrals[27], 1);
     assert.equal(s.ratios.interestsPerPlan, 1);
     assert.equal(s.ratios.chattedMatchShare, 0.5);
     assert.equal(s.ratios.messagesPerChat, 2);
