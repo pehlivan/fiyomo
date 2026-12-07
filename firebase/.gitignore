@@ -1,0 +1,19 @@
+node_modules/
+*-debug.log
+.firebase/
+
+# Denetim: canlı veriden alınan export ve raporlar KİŞİSEL VERİ içerir — asla commit etmeyin.
+audit/data/
+audit/reports/
+*.overall_export_metadata
+*.export_metadata
+firebase-export-*/
+
+# Servis hesabı anahtarları — bu proje hiçbirine ihtiyaç duymaz.
+*service-account*.json
+*serviceAccount*.json
+*-firebase-adminsdk-*.json
+*credentials*.json
+
+# Test geçici dosyaları
+tests/tmp-key-check/

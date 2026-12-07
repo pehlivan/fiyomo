@@ -1,0 +1,5 @@
+# Vercel dağıtımından hariç tutulanlar.
+# firebase/: Firestore güvenlik kuralları, Emulator testleri, denetim araçları,
+# denetim export'ları ve raporları (kişisel veri içerebilir), node_modules.
+# Bunların hiçbiri web uygulamasının çalışması için gerekli değildir.
+/firebase

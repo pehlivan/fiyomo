@@ -1,0 +1,16 @@
+{
+  "name": "fiyomo-firebase-rules",
+  "private": true,
+  "type": "module",
+  "description": "FIYOMO Firestore security rules, emulator tests and read-only matches audit. Never deploys; uses the offline demo-fiyomo project only.",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project demo-fiyomo \"node --test --test-concurrency=1 tests/\"",
+    "audit": "node audit/start-audit.mjs",
+    "audit:demo-export": "firebase emulators:exec --only firestore --project demo-fiyomo --export-on-exit audit/data/demo-export \"node tests/fixtures/seed-demo-data.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.4.0",
+    "firebase-tools": "^15.38.1"
+  }
+}
