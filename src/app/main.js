@@ -100,10 +100,129 @@ const profileFields = {
   gender: document.getElementById('profileGender'),
   languages: document.getElementById('profileLanguages'),
   bio: document.getElementById('profileBio'),
-  genres: document.getElementById('profileGenres'),
-  movies: document.getElementById('profileMovies')
+  genres: document.getElementById('profileGenres')
 };
 let currentProfile = null;
+
+// ───────── Favori filmler (TMDB, Faz 1) ─────────
+const FAV_MAX = 10;
+const favList = document.getElementById('favList');
+const favSearch = document.getElementById('favSearch');
+const favResults = document.getElementById('favResults');
+const favCount = document.getElementById('favCount');
+let favFilms = [];
+
+// Yalnızca TMDB afiş yolu kabul edilir; adres burada kurulur.
+function tmdbPoster(path, size = 'w92') {
+  return typeof path === 'string' && /^\/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$/.test(path)
+    ? `https://image.tmdb.org/t/p/${size}${path}` : '';
+}
+function normalizeFavs(data) {
+  if (Array.isArray(data?.favoriteFilms)) {
+    return data.favoriteFilms
+      .filter(f => f && typeof f.title === 'string' && f.title.trim())
+      .slice(0, FAV_MAX)
+      .map(f => ({ id: Number.isInteger(f.id) ? f.id : null, title: f.title.trim().slice(0, 120), poster: tmdbPoster(f.poster) ? f.poster : '' }));
+  }
+  // Eski profiller: yalnızca film adları.
+  return (data?.favoriteMovies || []).filter(t => typeof t === 'string' && t.trim())
+    .slice(0, FAV_MAX).map(t => ({ id: null, title: t.trim().slice(0, 120), poster: '' }));
+}
+function posterThumb(film, className = 'fav-poster') {
+  const url = tmdbPoster(film.poster);
+  const el = document.createElement(url ? 'img' : 'span');
+  el.className = className;
+  if (url) { el.src = url; el.alt = ''; el.loading = 'lazy'; }
+  else el.textContent = '🎬';
+  return el;
+}
+function renderFavs() {
+  favList.replaceChildren();
+  favCount.textContent = `${favFilms.length}/${FAV_MAX}`;
+  if (!favFilms.length) {
+    const hint = document.createElement('span');
+    hint.className = 'fav-empty';
+    hint.textContent = 'Henüz favori film eklemedin.';
+    favList.append(hint);
+  }
+  favFilms.forEach((film, i) => {
+    const chip = document.createElement('span');
+    chip.className = 'fav-chip';
+    const title = document.createElement('span');
+    title.textContent = film.title;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = '×';
+    remove.setAttribute('aria-label', `${film.title} favorilerden çıkar`);
+    remove.onclick = () => { favFilms.splice(i, 1); renderFavs(); };
+    chip.append(posterThumb(film), title, remove);
+    favList.append(chip);
+  });
+  favSearch.disabled = favFilms.length >= FAV_MAX;
+  favSearch.placeholder = favSearch.disabled ? 'En fazla 10 favori film ekleyebilirsin.' : 'Film ara ve ekle: Yıldızlararası, Babam ve Oğlum…';
+}
+function addFav(film) {
+  if (favFilms.length >= FAV_MAX) return;
+  const dup = favFilms.some(f => (film.id && f.id === film.id) || f.title.toLocaleLowerCase('tr-TR') === film.title.toLocaleLowerCase('tr-TR'));
+  if (!dup) favFilms.push({ id: Number.isInteger(film.id) ? film.id : null, title: film.title.slice(0, 120), poster: tmdbPoster(film.poster) ? film.poster : '' });
+  favSearch.value = '';
+  closeFavResults();
+  renderFavs();
+  favSearch.focus();
+}
+function closeFavResults() { favResults.hidden = true; favResults.replaceChildren(); }
+let favTimer = null;
+let favSeq = 0;
+let favLast = [];
+async function searchFavs(q) {
+  const seq = ++favSeq;
+  try {
+    const r = await fetch(`/api/search-movie?q=${encodeURIComponent(q)}`);
+    const data = await r.json();
+    if (seq !== favSeq) return;
+    favLast = Array.isArray(data.movies) ? data.movies : [];
+    favResults.replaceChildren();
+    if (!r.ok && !favLast.length) {
+      favResults.append(Object.assign(document.createElement('div'), { className: 'fav-note', textContent: 'Arama şu an çalışmıyor. Film adını yazıp Enter ile ekleyebilirsin.' }));
+    } else if (!favLast.length) {
+      favResults.append(Object.assign(document.createElement('div'), { className: 'fav-note', textContent: 'Sonuç bulunamadı. Enter ile yazdığın adı ekleyebilirsin.' }));
+    }
+    favLast.forEach(m => {
+      const opt = document.createElement('button');
+      opt.type = 'button';
+      opt.className = 'fav-option';
+      opt.setAttribute('role', 'option');
+      const label = document.createElement('span');
+      const t = document.createElement('strong');
+      t.textContent = m.title;
+      const y = document.createElement('small');
+      y.textContent = m.year || '';
+      label.append(t, y);
+      opt.append(posterThumb(m), label);
+      opt.onclick = () => addFav(m);
+      favResults.append(opt);
+    });
+    favResults.hidden = false;
+  } catch {
+    if (seq === favSeq) closeFavResults();
+  }
+}
+favSearch.addEventListener('input', () => {
+  clearTimeout(favTimer);
+  const q = favSearch.value.trim();
+  if (q.length < 2) { favSeq++; closeFavResults(); return; }
+  favTimer = setTimeout(() => searchFavs(q), 300);
+});
+favSearch.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeFavResults(); return; }
+  if (e.key !== 'Enter') return;
+  e.preventDefault(); // profil formunu göndermesin
+  const q = favSearch.value.trim();
+  if (!q) return;
+  const exact = favLast.find(m => m.title.toLocaleLowerCase('tr-TR') === q.toLocaleLowerCase('tr-TR'));
+  addFav(exact || (favResults.hidden ? null : favLast[0]) || { id: null, title: q, poster: '' });
+});
+document.addEventListener('click', e => { if (!favResults.hidden && !e.target.closest('.fav-search')) closeFavResults(); });
 
 function profileNotice(message, type = '') {
   profileMessage.textContent = message;
@@ -137,7 +256,10 @@ function fillProfileForm(data, user) {
   profileFields.languages.value = (data.languages || []).join(', ');
   profileFields.bio.value = data.bio || '';
   profileFields.genres.value = (data.favoriteGenres || []).join(', ');
-  profileFields.movies.value = (data.favoriteMovies || []).join(', ');
+  favFilms = normalizeFavs(data);
+  favSearch.value = '';
+  closeFavResults();
+  renderFavs();
   setProfilePreview(profileFields.name.value || user.email, user.photoURL);
 }
 async function loadOrCreateProfile(user) {
@@ -238,9 +360,10 @@ profileForm.addEventListener('submit', async event => {
     languages: splitCsv(profileFields.languages.value),
     bio: profileFields.bio.value.trim(),
     favoriteGenres: splitCsv(profileFields.genres.value),
-    favoriteMovies: splitCsv(profileFields.movies.value),
     updatedAt: serverTimestamp()
   };
+  const favoriteFilms = favFilms.map(f => ({ id: f.id, title: f.title, poster: f.poster }));
+  const favoriteMovies = favFilms.map(f => f.title);
   try {
     const privateData = { uid: user.uid, email: user.email || '', updatedAt: serverTimestamp() };
     const publicData = {
@@ -254,7 +377,8 @@ profileForm.addEventListener('submit', async event => {
       languages: splitCsv(profileFields.languages.value),
       bio: profileFields.bio.value.trim(),
       favoriteGenres: splitCsv(profileFields.genres.value),
-      favoriteMovies: splitCsv(profileFields.movies.value),
+      favoriteMovies,
+      favoriteFilms,
       updatedAt: serverTimestamp()
     };
     await Promise.all([
@@ -595,6 +719,35 @@ async function toggleInviteInterest(item, button) {
   }
 }
 
+// İlgilenen kişinin favori filmleri ve seninle ortak olanlar.
+function filmKey(f) { return f.id ? `id:${f.id}` : `t:${f.title.toLocaleLowerCase('tr-TR')}`; }
+async function showPersonFavorites(uid, container) {
+  try {
+    const snap = await getDoc(doc(db, 'publicProfiles', uid));
+    const theirs = snap.exists() ? normalizeFavs(snap.data()) : [];
+    if (!theirs.length) return;
+    const mine = new Set(normalizeFavs(currentProfile || {}).map(filmKey));
+    const common = theirs.filter(f => mine.has(filmKey(f)));
+    const row = document.createElement('div');
+    row.className = 'person-favs';
+    if (common.length) {
+      const badge = document.createElement('span');
+      badge.className = 'common-badge';
+      badge.textContent = `🎬 ${common.length} ortak favori`;
+      badge.title = common.map(f => f.title).join(', ');
+      row.append(badge);
+    }
+    [...common, ...theirs.filter(f => !common.includes(f))].slice(0, 4).forEach(f => {
+      const p = posterThumb(f, 'person-fav-poster');
+      p.title = f.title;
+      row.append(p);
+    });
+    container.append(row);
+  } catch (error) {
+    console.warn('Favorites load failed:', error);
+  }
+}
+
 async function openInviteInterests(invite) {
   matchesView = 'interests';
   matchesContent.replaceChildren(emptyState('İlgilenenler yükleniyor…'));
@@ -618,7 +771,11 @@ async function openInviteInterests(invite) {
       avatar.textContent = initials(person.displayName);
       const label = document.createElement('strong');
       label.textContent = person.displayName || 'FIYOMO Üyesi';
-      who.append(avatar,label);
+      const info = document.createElement('div');
+      info.className = 'match-label';
+      info.append(label);
+      who.append(avatar,info);
+      showPersonFavorites(d.id, info);
       const buttons = document.createElement('div');
       buttons.className = 'match-actions';
       const accept = document.createElement('button');
