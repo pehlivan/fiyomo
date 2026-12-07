@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FIYOMO — Istanbul Pilot Beta · Discover your movie date</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="icon" type="image/svg+xml" href="/assets/fiyomo-mark.svg">
+<link rel="stylesheet" href="/src/app/app.css">
+</head>
+<body>
+<div class="app">
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="brand-wrap">
+      <a class="brand" href="#">
+        <!-- Approved Inline SVG Mark: Popcorn cloud + Coral cinema ticket/speech bubble + White play triangle -->
+        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M18 25C13.5 25 10 21.5 10 17C10 13.1 12.8 9.8 16.6 9.1C18.3 5.5 22 3 26.2 3C30.8 3 34.7 6 36.1 10.2C37.2 9.7 38.5 9.5 39.8 9.5C44.9 9.5 49 13.6 49 18.7C49 22.3 46.9 25.4 43.8 26.9" fill="#FFC66D" stroke="#1A1A2E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M14 24H46C50.4183 24 54 27.5817 54 32V42C54 46.4183 50.4183 50 46 50H25L15 58V50H14C9.58172 50 6 46.4183 6 42V32C6 27.5817 9.58172 24 14 24Z" fill="#FF5C5C" stroke="#1A1A2E" stroke-width="4" stroke-linejoin="round"/>
+          <path d="M26 31.5L38 37.5L26 43.5V31.5Z" fill="#FFF6EE"/>
+        </svg>
+        <span>
+          <strong>FIYOMO</strong>
+          <small>FIND YOUR MOVIE FRIEND</small>
+        </span>
+      </a>
+      <span class="pilot-pill"><i></i> İSTANBUL PILOT BETA</span>
+    </div>
+
+    <nav class="nav">
+      <a class="active" href="#discover">Discover</a>
+      <a href="#map">Istanbul Map</a>
+      <a href="#dates">Movie Dates</a>
+      <a href="#matches" id="navMatches">Matches</a>
+    </nav>
+
+    <div class="right">
+      <button class="location" id="locationBtn" type="button">⌖ &nbsp; Istanbul, TR</button>
+      <button class="avatar" id="accountBtn" type="button" aria-label="Account">MC</button>
+    </div>
+  </header>
+
+  <main class="main" id="discover">
+    <!-- Hero Banner -->
+    <div class="intro">
+      <div>
+        <div class="eyebrow">ISTANBUL PILOT · MOVIES ARE BETTER TOGETHER</div>
+        <h1>Your next movie buddy in Istanbul is out there. <span style="color:var(--coral)">🍿</span></h1>
+        <p>Explore Paribu Cineverse venues across both sides of Istanbul, check in at your cinema, or post a movie invite.</p>
+        <div class="hero-stats">
+          <div class="hero-stat"><strong id="heroParibuCount">29</strong> Paribu Cineverse venues mapped</div>
+          <div class="hero-stat"><strong>Anadolu &amp; Avrupa</strong> full city coverage</div>
+        </div>
+      </div>
+      <button class="create" id="openModal" type="button">＋ Create a movie date</button>
+    </div>
+
+    <!-- Category Filter Chips -->
+    <div class="filters">
+      <button class="chip active" data-filter="all" type="button">All dates</button>
+      <button class="chip" data-filter="tickets" type="button"><span class="dot"></span>Two tickets</button>
+      <button class="chip" data-filter="popcorn" type="button">🍿 Popcorn dates</button>
+      <button class="chip" data-filter="spontaneous" type="button">Spontaneous</button>
+      <button class="chip" data-filter="tonight" type="button">Tonight</button>
+    </div>
+
+    <!-- Main 2-Column Layout -->
+    <div class="content">
+      <!-- Left Panel: Istanbul Map -->
+      <section class="panel" id="map">
+        <div class="panelhead">
+          <div>
+            <h2>Explore Istanbul cinemas</h2>
+            <span>Paribu Cineverse network &amp; nearby theatres</span>
+          </div>
+          <span>⌖ Istanbul Pilot</span>
+        </div>
+
+        <div class="map-filter-bar">
+          <button class="mchip active" data-mapfilter="all" type="button">All Istanbul</button>
+          <button class="mchip" data-mapfilter="paribu" type="button">★ Paribu Cineverse only</button>
+          <button class="mchip" data-mapfilter="anadolu" type="button">Anadolu Yakası</button>
+          <button class="mchip" data-mapfilter="avrupa" type="button">Avrupa Yakası</button>
+        </div>
+
+        <div class="mapwrap">
+          <div class="map">
+            <div id="liveMap" aria-label="Interactive map showing Istanbul cinemas"></div>
+            <div class="map-legend"><span class="legend-badge">P</span> Paribu Cineverse</div>
+            <div class="map-tools">
+              <button id="locateMe" type="button">◎ &nbsp; Use my location</button>
+              <button id="resetIstanbul" type="button">⌖ &nbsp; All Istanbul</button>
+            </div>
+            <div class="map-status" id="mapStatus">Loading Istanbul Paribu Cineverse network…</div>
+          </div>
+        </div>
+
+        <div class="mapfoot">
+          <span id="cinemaCount">29 Paribu Cineverse venues active</span>
+          <span>© OpenStreetMap contributors</span>
+        </div>
+        <div class="beta-note">Istanbul Pilot Beta: All 29 Paribu Cineverse branches are permanently pinned across Istanbul so you can test check-ins and movie date invites directly on the map.</div>
+      </section>
+
+      <!-- Right Panel: Movie Dates Feed -->
+      <section class="panel rightpanel" id="dates">
+        <div class="panelhead datehead">
+          <div>
+            <h2>Movie dates in Istanbul</h2>
+            <span>Sample invites · Create yours to test</span>
+          </div>
+          <span class="count" id="inviteCount">3 open invites</span>
+        </div>
+
+        <div class="cards" id="dateCards">
+          <article class="datecard" data-type="tickets">
+            <div class="poster" style="background-image:linear-gradient(0deg,#17152544,#17152511),url('https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500&q=85')">
+              <span class="posterlabel">TONIGHT · 20:30</span>
+            </div>
+            <div class="details">
+              <div class="meta">
+                <span class="tag">Two tickets</span>
+                <span class="distance">Acıbadem · Anadolu</span>
+              </div>
+              <h3>Movie night at Akasya?</h3>
+              <p class="sub">Paribu Cineverse Akasya · Film to be decided</p>
+              <p class="invite">“I have two IMAX tickets for tonight. Want to join me?”</p>
+              <div class="cardbottom">
+                <span class="host"><i class="miniavatar">A</i> Alex, 27</span>
+                <button class="join" type="button">I'm interested</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="datecard" data-type="popcorn">
+            <div class="poster" style="background-image:linear-gradient(0deg,#17152544,#17152511),url('https://images.unsplash.com/photo-1578849278619-e73505e9610f?w=500&q=85')">
+              <span class="posterlabel">TONIGHT · 21:15</span>
+            </div>
+            <div class="details">
+              <div class="meta">
+                <span class="tag">Popcorn date</span>
+                <span class="distance">Levent · Avrupa</span>
+              </div>
+              <h3>Popcorn is on me 🍿</h3>
+              <p class="sub">Paribu Cineverse Kanyon · Dune: Part Two</p>
+              <p class="invite">“Got a large menu at Kanyon. Too much for one person!”</p>
+              <div class="cardbottom">
+                <span class="host"><i class="miniavatar" style="background:#d99c9b">S</i> Sam, 25</span>
+                <button class="join" type="button">I'm interested</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="datecard" data-type="spontaneous">
+            <div class="poster" style="background-image:linear-gradient(0deg,#17152544,#17152511),url('https://images.unsplash.com/photo-1440404653325-ab127d49abc1?w=500&q=85')">
+              <span class="posterlabel">TODAY · 19:45</span>
+            </div>
+            <div class="details">
+              <div class="meta">
+                <span class="tag">Spontaneous</span>
+                <span class="distance">Küçükyalı · Anadolu</span>
+              </div>
+              <h3>One film, two strangers?</h3>
+              <p class="sub">Paribu Cineverse Hilltown Küçükyalı · Gold Class</p>
+              <p class="invite">“In the mood for a good movie and good company after work.”</p>
+              <div class="cardbottom">
+                <span class="host"><i class="miniavatar" style="background:#b4a4c9">J</i> Jamie, 29</span>
+                <button class="join" type="button">I'm interested</button>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div class="bottomnote">
+          <div class="popicon">🍿</div>
+          <div>
+            <strong>Testing the Istanbul Beta?</strong>
+            <span>Click any Paribu Cineverse pin on the map to check in or create a plan directly from that cinema.</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="footerhint">FIYOMO · ISTANBUL PILOT BETA · Paribu Cineverse network &amp; sample discovery cards</div>
+  </main>
+
+  <!-- Mobile Bottom Bar -->
+  <nav class="mobilebar">
+    <a class="active" href="#discover"><b>⌂</b>Discover</a>
+    <a href="#map"><b>⌖</b>Map</a>
+    <a href="#" id="mobileCreate"><b class="plus">＋</b>Create</a>
+    <a href="#matches" id="mobileMatches"><b>♡</b>Matches</a>
+    <a href="#discover" id="mobileProfile"><b>◉</b>Pilot Beta</a>
+  </nav>
+</div>
+
+<!-- Create Movie Date Modal -->
+<div class="modalback" id="modal">
+  <div class="modal">
+    <button class="close" id="closeModal" type="button" aria-label="Close">×</button>
+    <div class="eyebrow">MAKE IT A MOVIE DATE</div>
+    <h2>Create your movie plan</h2>
+    <p>Pick a Paribu Cineverse venue in Istanbul and invite someone.</p>
+    <div class="field">
+      <label for="kind">What kind of date?</label>
+      <select id="kind">
+        <option value="tickets">Two tickets — join me!</option>
+        <option value="popcorn">Popcorn date — let's share</option>
+        <option value="looking">Looking for a movie date</option>
+        <option value="spontaneous">Spontaneous movie night</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="dateMovie">Movie</label>
+      <input id="dateMovie" required maxlength="80" placeholder="What are we watching? (e.g. Dune: Part Two)">
+    </div>
+    <div class="field">
+      <label for="dateCinema">Paribu Cineverse / Cinema</label>
+      <input id="dateCinema" list="istanbulCinemasList" required maxlength="100" placeholder="Choose or type a cinema in Istanbul">
+      <datalist id="istanbulCinemasList"></datalist>
+    </div>
+    <div class="field">
+      <label for="dateWhen">Date &amp; time</label>
+      <input id="dateWhen" type="datetime-local" required>
+    </div>
+    <button class="submit" id="publish" type="button">Publish movie date (Beta)</button>
+  </div>
+</div>
+
+<div class="modalback" id="authModal"><div class="modal">
+<button class="close" id="closeAuth" type="button" aria-label="Close">×</button>
+<div class="eyebrow">WELCOME TO FIYOMO</div><h2 id="authHeading">Find your movie person.</h2>
+<p id="authDescription">Sign in to create movie dates and meet your movie person.</p>
+<div class="auth-tabs"><button type="button" id="loginTab" class="active">Sign in</button><button type="button" id="signupTab">Create account</button></div>
+<button class="auth-google" type="button" id="googleSignIn"><span style="font-weight:800;color:#4285F4;font-size:15px">G</span> Continue with Google</button>
+<div class="auth-divider">or continue with email</div>
+<form id="authForm">
+<div class="field auth-hidden" id="nameField"><label for="authName">Your name</label><input id="authName" type="text" autocomplete="name" placeholder="Your name"></div>
+<div class="field"><label for="authEmail">Email address</label><input id="authEmail" type="email" autocomplete="email" required placeholder="you@example.com"></div>
+<div class="field"><label for="authPassword">Password</label><input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="At least 6 characters"></div>
+<button class="submit" id="authSubmit" type="submit">Sign in</button>
+</form>
+<p class="auth-message" id="authMessage" role="status" aria-live="polite"></p>
+<button class="auth-signout auth-hidden" id="signOutBtn" type="button">Sign out</button>
+</div></div>
+
+
+
+<div class="modalback" id="matchesModal">
+  <div class="modal matches-modal">
+    <button class="close" id="closeMatches" type="button" aria-label="Close">×</button>
+    <div class="eyebrow">YOUR FIYOMO CONNECTIONS</div>
+    <h2>Matches & interests</h2>
+    <p>People interested in your invites and invitations you've received.</p>
+    <div id="matchesContent"><div class="empty-state">Sign in to see your matches.</div></div>
+  </div>
+</div>
+
+<!-- User Profile Modal -->
+<div class="modalback" id="profileModal">
+  <div class="modal profile-modal">
+    <button class="close" id="closeProfile" type="button" aria-label="Close">×</button>
+    <div class="eyebrow">YOUR FIYOMO IDENTITY</div>
+    <h2>Your movie profile</h2>
+    <p>Tell the community a little about yourself and the movies you love.</p>
+    <div class="profile-intro">
+      <div class="profile-photo" id="profilePhotoPreview">F</div>
+      <div><strong id="profileNamePreview">FIYOMO Member</strong><div class="profile-help" style="margin:4px 0 0">Your profile is saved securely to your account.</div></div>
+    </div>
+    <form id="profileForm">
+      <div class="profile-grid">
+        <div class="field"><label for="profileName">Display name</label><input id="profileName" maxlength="40" required placeholder="How should we call you?"></div>
+        <div class="field"><label for="profileAge">Age</label><input id="profileAge" type="number" min="18" max="99" placeholder="18+"></div>
+        <div class="field"><label for="profileCity">City</label><input id="profileCity" maxlength="40" value="Istanbul" placeholder="Istanbul"></div>
+        <div class="field"><label for="profileDistrict">District</label><input id="profileDistrict" maxlength="50" placeholder="Kadıköy, Beşiktaş..."></div>
+        <div class="field"><label for="profileGender">Gender (optional)</label><select id="profileGender"><option value="">Prefer not to say</option><option>Woman</option><option>Man</option><option>Non-binary</option><option>Other</option></select></div>
+        <div class="field"><label for="profileLanguages">Languages</label><input id="profileLanguages" maxlength="100" placeholder="Turkish, English"></div>
+        <div class="field full"><label for="profileBio">About me</label><textarea id="profileBio" maxlength="300" placeholder="A little about your personality and what you enjoy..."></textarea></div>
+        <div class="field full"><label for="profileGenres">Favorite movie genres</label><input id="profileGenres" maxlength="180" placeholder="Comedy, Sci-fi, Drama"></div>
+        <div class="field full"><label for="profileMovies">Favorite movies</label><input id="profileMovies" maxlength="180" placeholder="Interstellar, Inception, ..."></div>
+      </div>
+      <p class="profile-help">Separate genres, movie titles and languages with commas. Your exact location is not collected here.</p>
+      <button class="submit" id="saveProfile" type="submit">Save profile</button>
+    </form>
+    <p class="auth-message" id="profileMessage" role="status" aria-live="polite"></p>
+    <button class="auth-signout" id="profileSignOut" type="button">Sign out</button>
+  </div>
+</div>
+
+<!-- Toast Feedback -->
+<div class="toast" id="toast">Ready!</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="/js/app-legacy.js"></script>
+<script type="module" src="/src/app/main.js"></script>
+</body>
+</html>
