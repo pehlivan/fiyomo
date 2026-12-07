@@ -1,0 +1,16 @@
+import { defineConfig } from 'vite';
+import { resolve } from 'node:path';
+
+// Two pages: the public landing page at / and the app at /app/.
+export default defineConfig({
+  build: {
+    // Bundles go to /static so they never mix with the brand files in public/assets.
+    assetsDir: 'static',
+    rollupOptions: {
+      input: {
+        landing: resolve(import.meta.dirname, 'index.html'),
+        app: resolve(import.meta.dirname, 'app/index.html')
+      }
+    }
+  }
+});
