@@ -1,11 +1,12 @@
 
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
-import { getFirestore, doc, getDoc, setDoc, serverTimestamp, collection, addDoc, onSnapshot, query, orderBy, getDocs, updateDoc, where, writeBatch, increment, limit, deleteField } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import { getFirestore, doc, getDoc, setDoc, serverTimestamp, collection, addDoc, onSnapshot, query, orderBy, getDocs, updateDoc, where, writeBatch, increment, limit, deleteField, deleteDoc } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import {
   getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
   createUserWithEmailAndPassword, signInWithEmailAndPassword,
   updateProfile, onAuthStateChanged, signOut
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+import { getMessaging, getToken, deleteToken, isSupported as messagingSupported } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-messaging.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDD3nq8hyaXKa5bHjm34oTfsAHjZjF-gaM',
@@ -401,7 +402,7 @@ profileForm.addEventListener('submit', async event => {
 });
 
 document.getElementById('profileSignOut').addEventListener('click', async () => {
-  try { await signOut(auth); closeProfile(); window.showFiyomoToast?.('Çıkış yaptın.'); }
+  try { await signOutUser(); closeProfile(); window.showFiyomoToast?.('Çıkış yaptın.'); }
   catch (error) { profileNotice(friendlyError(error), 'error'); }
 });
 
@@ -477,7 +478,7 @@ authForm.addEventListener('submit', async event => {
 
 signOutButton.addEventListener('click', async () => {
   try {
-    await signOut(auth);
+    await signOutUser();
     closeAuth();
     document.querySelector('.auth-tabs').classList.remove('auth-hidden');
     googleButton.classList.remove('auth-hidden');
@@ -713,6 +714,8 @@ async function toggleInviteInterest(item, button, mode = 'toggle') {
       item.myInterest = { status: 'pending' };
       item.interestCount = (item.interestCount || 0) + 1;
       showToast('İlgin plan sahibine iletildi!');
+      notifyEvent('interest', { inviteId: item.id });
+      maybeOfferNotifications();
     }
   } catch(error) {
     console.error('Invite interest error:',error);
@@ -1077,6 +1080,7 @@ async function openInviteInterests(invite) {
             createdAt:serverTimestamp()
           });
           showToast(`${person.displayName || 'Bir FIYOMO üyesi'} ile eşleştin!`);
+          notifyEvent('match', { matchId });
           syncOwnInterestCount(invite);
           openMatches();
         } catch(error) {
@@ -1339,10 +1343,12 @@ chatForm.addEventListener('submit', async e => {
   send.disabled = true;
   try {
     const batch = writeBatch(db);
-    batch.set(doc(collection(db,'matches',m.id,'messages')), { senderUid: user.uid, text, createdAt: serverTimestamp() });
+    const msgRef = doc(collection(db,'matches',m.id,'messages'));
+    batch.set(msgRef, { senderUid: user.uid, text, createdAt: serverTimestamp() });
     batch.update(doc(db,'matches',m.id), { lastMessageAt: serverTimestamp(), lastMessageText: text.slice(0, 140), lastSenderUid: user.uid });
     chatInput.value = '';
     await batch.commit();
+    notifyEvent('message', { matchId: m.id, messageId: msgRef.id });
   } catch (error) {
     console.error('Send message failed:', error);
     if (!chatInput.value) chatInput.value = text;
@@ -1460,6 +1466,7 @@ async function publishSharedInvite() {
     dateCinema.value='';
     dateWhen.value='';
     showToast('Film planın FIYOMO topluluğuyla paylaşıldı!');
+    maybeOfferNotifications();
   } catch(error) {
     console.error('Publishing movie date failed:',error);
     showToast('Plan yayınlanamadı. Lütfen tekrar dene.');
@@ -1513,11 +1520,21 @@ onAuthStateChanged(auth, async user => {
     accountBtn.style.color = 'white';
   }
   runStartAction(user);
+  syncNotifications(user);
 });
 
 // ───────── PWA (Faz 2) ─────────
 // Ana ekran kısayolları (?action=swipe|create|matches): oturum durumu belli olunca bir kez çalışır.
-let startAction = new URLSearchParams(location.search).get('action');
+// Bildirime tıklayınca: ?action=chat&id=<eşleşme> veya ?action=interests&id=<plan>.
+const startParams = new URLSearchParams(location.search);
+let startAction = startParams.get('action');
+const startId = startParams.get('id');
+// Veri gelene kadar kısa süre bekle (en fazla ~10 sn).
+function whenReady(check, run, tries = 33) {
+  const v = check();
+  if (v) { run(v); return; }
+  if (tries > 0) setTimeout(() => whenReady(check, run, tries - 1), 300);
+}
 function runStartAction(user) {
   if (!startAction) return;
   const action = startAction;
@@ -1527,6 +1544,8 @@ function runStartAction(user) {
   if (action === 'swipe') openSwipe();
   else if (action === 'create') document.getElementById('openModal').click();
   else if (action === 'matches') openMatches();
+  else if (action === 'chat' && startId) whenReady(() => matchesReady && myMatches.find(m => m.id === startId), m => openChat(m.id));
+  else if (action === 'interests' && startId) whenReady(() => liveInvites.find(x => x.id === startId && x.ownerUid === user.uid), openInviteInterests);
 }
 
 if ('serviceWorker' in navigator) {
@@ -1569,3 +1588,162 @@ window.addEventListener('appinstalled', () => { installBtn.hidden = true; deferr
     try { localStorage.setItem('fiyomoIosHint', '1'); } catch { /* depolama kapalı */ }
   });
 })();
+
+// ───────── Bildirimler (Faz 2, Firebase Cloud Messaging) ─────────
+// Web Push genel anahtarı (Firebase Console → Proje ayarları → Cloud Messaging →
+// Web Push sertifikaları). Bu anahtar herkese açıktır; gizli değildir.
+const VAPID_KEY = 'BDbU2e64dfwLvM5YOrOgnREvoDaw7vl_47rkMg12pALU0stz_7AQsHWzsEg1rgDrMgPKmpMuKCskA3msChMs1W8';
+const notifyToggle = document.getElementById('notifyToggle');
+const notifyStatus = document.getElementById('notifyStatus');
+const notifyPrompt = document.getElementById('notifyPrompt');
+const TOKEN_KEY = 'fiyomoFcmToken';
+let messagingPromise = null;
+
+const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function getMessagingSafe() {
+  if (!messagingPromise) {
+    messagingPromise = (async () => {
+      if (!VAPID_KEY || !('Notification' in window) || !('serviceWorker' in navigator)) return null;
+      try { return (await messagingSupported()) ? getMessaging(app) : null; } catch { return null; }
+    })();
+  }
+  return messagingPromise;
+}
+function storedToken() { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } }
+function storeToken(t) { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch { /* depolama kapalı */ } }
+function platformName() {
+  const ua = navigator.userAgent;
+  return (isIos() ? 'ios' : /Android/.test(ua) ? 'android' : 'desktop') + (isStandalone() ? '-app' : '-web');
+}
+
+async function saveCurrentToken(user) {
+  const messaging = await getMessagingSafe();
+  if (!messaging || Notification.permission !== 'granted') return null;
+  const registration = await navigator.serviceWorker.ready;
+  const token = await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: registration });
+  if (!token) return null;
+  const old = storedToken();
+  await setDoc(doc(db, 'users', user.uid, 'fcmTokens', token),
+    { token, platform: platformName(), createdAt: serverTimestamp(), updatedAt: serverTimestamp() }, { merge: true });
+  if (old && old !== token) deleteDoc(doc(db, 'users', user.uid, 'fcmTokens', old)).catch(() => {});
+  storeToken(token);
+  return token;
+}
+
+async function renderNotifyState() {
+  const messaging = await getMessagingSafe();
+  notifyToggle.disabled = false;
+  if (!VAPID_KEY) {
+    notifyStatus.textContent = 'Bildirimler çok yakında açılıyor.';
+    notifyToggle.textContent = 'Yakında';
+    notifyToggle.disabled = true;
+  } else if (!messaging) {
+    notifyStatus.textContent = isIos() && !isStandalone()
+      ? "iPhone'da bildirim için önce FIYOMO'yu ana ekrana ekle (Paylaş → Ana Ekrana Ekle), sonra oradan aç."
+      : 'Bu tarayıcı bildirimleri desteklemiyor.';
+    notifyToggle.textContent = 'Desteklenmiyor';
+    notifyToggle.disabled = true;
+  } else if (Notification.permission === 'denied') {
+    notifyStatus.textContent = 'Bildirimler tarayıcı ayarlarından engellenmiş. Açmak için site ayarlarından izin ver.';
+    notifyToggle.textContent = 'Engelli';
+    notifyToggle.disabled = true;
+  } else if (Notification.permission === 'granted' && storedToken()) {
+    notifyStatus.textContent = 'Açık. Yeni ilgi, eşleşme ve mesajlarda haber veririz.';
+    notifyToggle.textContent = 'Kapat';
+  } else {
+    notifyStatus.textContent = 'Yeni ilgi, eşleşme ve mesajlarda haber verelim.';
+    notifyToggle.textContent = 'Aç';
+  }
+}
+
+async function enableNotifications() {
+  const user = auth.currentUser;
+  if (!user) { window.dispatchEvent(new Event('fiyomoAuthRequired')); return false; }
+  const messaging = await getMessagingSafe();
+  if (!messaging) { await renderNotifyState(); showToast(notifyStatus.textContent); return false; }
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') { await renderNotifyState(); showToast('Bildirim izni verilmedi.'); return false; }
+  try {
+    await saveCurrentToken(user);
+    showToast('Bildirimler açıldı 🔔');
+    return true;
+  } catch (error) {
+    console.error('Notification setup failed:', error);
+    showToast('Bildirimler açılamadı. Lütfen tekrar dene.');
+    return false;
+  } finally {
+    await renderNotifyState();
+  }
+}
+
+async function disableNotifications() {
+  const user = auth.currentUser;
+  const token = storedToken();
+  try {
+    if (user && token) await deleteDoc(doc(db, 'users', user.uid, 'fcmTokens', token));
+    const messaging = await getMessagingSafe();
+    if (messaging) await deleteToken(messaging).catch(() => {});
+  } catch (error) { console.warn('Notification disable failed:', error); }
+  storeToken(null);
+  showToast('Bildirimler kapatıldı.');
+  await renderNotifyState();
+}
+
+notifyToggle.addEventListener('click', async () => {
+  notifyToggle.disabled = true;
+  if (Notification.permission === 'granted' && storedToken()) await disableNotifications();
+  else await enableNotifications();
+});
+
+// Giriş yapılınca: izin zaten verilmişse cihaz anahtarını tazele.
+async function syncNotifications(user) {
+  await renderNotifyState();
+  if (!user || !('Notification' in window) || Notification.permission !== 'granted' || !storedToken()) return;
+  try { await saveCurrentToken(user); } catch (error) { console.warn('Token refresh failed:', error); }
+}
+
+// Çıkışta bu cihazın anahtarını sil: aynı cihazda başka biri giriş yaparsa önceki kişinin bildirimleri gelmesin.
+async function signOutUser() {
+  const user = auth.currentUser;
+  const token = storedToken();
+  if (user && token) {
+    await deleteDoc(doc(db, 'users', user.uid, 'fcmTokens', token)).catch(() => {});
+    const messaging = await getMessagingSafe();
+    if (messaging) await deleteToken(messaging).catch(() => {});
+    storeToken(null);
+  }
+  await signOut(auth);
+}
+
+// İlk ilgi veya plandan sonra, izin henüz sorulmadıysa nazikçe öner.
+async function maybeOfferNotifications() {
+  if (!('Notification' in window) || Notification.permission !== 'default') return;
+  let dismissed = false;
+  try { dismissed = localStorage.getItem('fiyomoNotifyAsked') === '1'; } catch { /* depolama kapalı */ }
+  if (dismissed || !(await getMessagingSafe())) return;
+  setTimeout(() => { notifyPrompt.hidden = false; }, 1200);
+}
+function dismissNotifyPrompt() {
+  notifyPrompt.hidden = true;
+  try { localStorage.setItem('fiyomoNotifyAsked', '1'); } catch { /* depolama kapalı */ }
+}
+document.getElementById('notifyPromptClose').addEventListener('click', dismissNotifyPrompt);
+document.getElementById('notifyPromptYes').addEventListener('click', async () => {
+  dismissNotifyPrompt();
+  await enableNotifications();
+});
+
+// Olay bildirimi: sunucu her şeyi kendisi doğrular; hata olursa sessizce geçilir.
+async function notifyEvent(type, payload) {
+  const user = auth.currentUser;
+  if (!user) return;
+  try {
+    const idToken = await user.getIdToken();
+    await fetch('/api/notify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+      body: JSON.stringify({ type, ...payload }),
+      keepalive: true
+    });
+  } catch (error) { console.warn('Notify failed:', error); }
+}

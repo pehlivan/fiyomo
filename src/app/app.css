@@ -664,6 +664,13 @@
 .ios-install p{margin:3px 0 0;font-size:11px;line-height:1.5;color:#6d6270}
 .ios-install-close{position:absolute;top:8px;right:10px;border:0;background:none;font-size:20px;color:#8a7f88;cursor:pointer}
 @media(max-width:520px){.install-btn{padding:8px 10px;font-size:10px}}
+.notify-row{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff8ec;border-radius:12px;padding:11px 12px;margin:4px 0 12px}
+.notify-row strong{display:block;font-size:12px;color:var(--ink)}
+.notify-row small{display:block;font-size:10px;color:#7d7180;margin-top:2px;line-height:1.4}
+.notify-row button{flex-shrink:0}
+.notify-row button:disabled{opacity:.55;cursor:default}
+.notify-bell{font-size:30px;flex-shrink:0}
+.notify-prompt-btn{margin-top:8px;border:0;border-radius:10px;background:var(--coral);color:#fff;font:700 11px 'Poppins',sans-serif;padding:8px 12px;cursor:pointer}
 
 /* Kaydırmalı keşif (Faz 1) */
 .hero-actions{display:flex;flex-direction:column;gap:10px;position:relative;z-index:1}

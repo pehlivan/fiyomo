@@ -45,6 +45,17 @@ service cloud.firestore {
         && touched().hasOnly(['uid', 'email', 'createdAt', 'updatedAt'])
         && request.resource.data.get('uid', userId) == userId
         && optStr(request.resource.data, 'email', 320);
+
+      // Faz 2: bildirim cihaz anahtarları (FCM). Yalnızca sahibi; sunucu Admin SDK ile okur.
+      match /fcmTokens/{tokenId} {
+        allow read, delete: if isUser(userId);
+        allow create, update: if isUser(userId)
+          && request.resource.data.keys().hasOnly(['token', 'platform', 'createdAt', 'updatedAt'])
+          && request.resource.data.token == tokenId
+          && str(tokenId, 20, 1000)
+          && optStr(request.resource.data, 'platform', 40)
+          && request.resource.data.updatedAt == request.time;
+      }
     }
 
     // ───────── publicProfiles (Faz 2b) ─────────

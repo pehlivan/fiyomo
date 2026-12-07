@@ -40,6 +40,7 @@
       <tr><td>Görünen ad, yaş, şehir, ilçe, cinsiyet (isteğe bağlı), diller, hakkımda yazısı, sevdiğin türler ve filmler</td><td>Profilini doldurduğunda</td></tr>
       <tr><td>Film planların (film, sinema, tarih-saat), ilgi gönderdiğin planlar, eşleşmelerin</td><td>Uygulamayı kullandıkça</td></tr>
       <tr><td>Eşleştiğin kişiyle yazıştığın mesajlar; engelleme ve şikâyet kayıtları</td><td>Mesajlaşma ve güvenlik özelliklerini kullandığında. Mesajları yalnızca sohbetin iki tarafı görür; şikâyetler yalnızca inceleme amacıyla kullanılır</td></tr>
+      <tr><td>Bildirim cihaz anahtarı (push token) ve cihaz türü</td><td>Yalnızca bildirimleri açarsan; ilgi, eşleşme ve mesaj bildirimi göndermek için. Bildirimleri kapattığında veya çıkış yaptığında o cihazın anahtarı silinir</td></tr>
       <tr><td>Konumun</td><td>Yalnızca "Konumumu kullan" dersen, tarayıcında haritayı ortalamak için; sunucuya kaydedilmez</td></tr>
       <tr><td>Check-in bilgisi</td><td>Yalnızca kendi tarayıcında saklanır (beta)</td></tr>
     </table>
@@ -56,7 +57,7 @@
     <ul>
       <li><strong>Diğer FIYOMO üyeleri</strong>: Giriş yapmış üyeler görünen adını, profil fotoğrafını, herkese açık profil bilgilerini ve paylaştığın planları görebilir. E-posta adresin diğer üyelere gösterilmez.</li>
       <li><strong>Plan sahibi</strong>: Bir plana ilgi gönderdiğinde, plan sahibi görünen adını görür.</li>
-      <li><strong>Hizmet sağlayıcılarımız</strong>: Altyapı için Google Firebase (kimlik doğrulama ve veritabanı) ve Vercel (barındırma) kullanılır. Film bilgisi için TMDB'ye yalnızca film listesi isteği gönderilir; kişisel verin gönderilmez.</li>
+      <li><strong>Hizmet sağlayıcılarımız</strong>: Altyapı için Google Firebase (kimlik doğrulama, veritabanı ve Cloud Messaging bildirimleri) ve Vercel (barındırma) kullanılır. Film bilgisi için TMDB'ye yalnızca film listesi isteği gönderilir; kişisel verin gönderilmez.</li>
     </ul>
 
     <h2>5. Yurt dışına aktarım</h2>
