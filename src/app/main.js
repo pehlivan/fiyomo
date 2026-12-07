@@ -1,6 +1,6 @@
 
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
-import { getFirestore, doc, getDoc, setDoc, serverTimestamp, collection, addDoc, onSnapshot, query, orderBy, getDocs, updateDoc, where, writeBatch, increment } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import { getFirestore, doc, getDoc, setDoc, serverTimestamp, collection, addDoc, onSnapshot, query, orderBy, getDocs, updateDoc, where, writeBatch, increment, limit, deleteField } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import {
   getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
   createUserWithEmailAndPassword, signInWithEmailAndPassword,
@@ -596,6 +596,7 @@ async function toggleInviteInterest(item, button) {
 }
 
 async function openInviteInterests(invite) {
+  matchesView = 'interests';
   matchesContent.replaceChildren(emptyState('İlgilenenler yükleniyor…'));
   matchesModal.classList.add('show');
   try {
@@ -658,46 +659,328 @@ async function openInviteInterests(invite) {
   }
 }
 
-async function openMatches() {
-  matchesModal.classList.add('show');
-  matchesContent.replaceChildren(emptyState('Eşleşmelerin yükleniyor…'));
+// ───────── Eşleşmeler (canlı) ve mesajlaşma (Faz 1) ─────────
+let myMatches = [];
+let matchesReady = false;
+let matchesError = false;
+let matchesView = 'matches'; // 'matches' | 'interests'
+let stopMatchesListener = null;
+let stopChatListener = null;
+let activeChatId = null;
+
+const tsMillis = t => (t && typeof t.toMillis === 'function') ? t.toMillis() : 0;
+const readKey = () => `fiyomoRead:${auth.currentUser?.uid || ''}`;
+function readMap() { try { return JSON.parse(localStorage.getItem(readKey()) || '{}'); } catch { return {}; } }
+function markRead(matchId) {
+  const map = readMap();
+  map[matchId] = Date.now();
+  try { localStorage.setItem(readKey(), JSON.stringify(map)); } catch { /* depolama kapalı olabilir */ }
+}
+function isUnread(m, uid, map = readMap()) {
+  if (!m.lastSenderUid || m.lastSenderUid === uid || m.id === activeChatId) return false;
+  return tsMillis(m.lastMessageAt) > (map[m.id] || 0);
+}
+function otherOf(m, uid) {
+  const i = (m.participantUids || []).findIndex(u => u !== uid);
+  return { uid: i >= 0 ? m.participantUids[i] : null, name: (i >= 0 && m.participantNames?.[i]) || 'FIYOMO üyesi' };
+}
+function formatWhen(when) {
+  return when ? new Date(when).toLocaleString('tr-TR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+}
+function updateMatchBadges() {
+  const uid = auth.currentUser?.uid;
+  const map = readMap();
+  const count = uid ? myMatches.filter(m => isUnread(m, uid, map)).length : 0;
+  ['navMatches', 'mobileMatches'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (count) { el.dataset.badge = count > 9 ? '9+' : String(count); el.setAttribute('aria-label', `Eşleşmeler, ${count} okunmamış sohbet`); }
+    else { delete el.dataset.badge; el.removeAttribute('aria-label'); }
+  });
+}
+
+function startMatchesListener(user) {
+  if (stopMatchesListener) stopMatchesListener();
+  matchesReady = false;
+  matchesError = false;
+  stopMatchesListener = onSnapshot(query(collection(db,'matches'),where('participantUids','array-contains',user.uid)), snap => {
+    myMatches = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => Math.max(tsMillis(b.lastMessageAt), tsMillis(b.createdAt)) - Math.max(tsMillis(a.lastMessageAt), tsMillis(a.createdAt)));
+    matchesReady = true;
+    matchesError = false;
+    updateMatchBadges();
+    if (matchesModal.classList.contains('show') && matchesView === 'matches') renderMatches();
+    if (activeChatId) refreshChatState();
+  }, error => {
+    console.error('Matches listener failed:', error);
+    matchesError = true;
+    if (matchesModal.classList.contains('show') && matchesView === 'matches') renderMatches();
+  });
+}
+function stopMatches() {
+  if (stopMatchesListener) { stopMatchesListener(); stopMatchesListener = null; }
+  myMatches = [];
+  matchesReady = false;
+  updateMatchBadges();
+  closeChat();
+}
+
+function renderMatches() {
   const user = auth.currentUser;
   if (!user) { matchesContent.replaceChildren(emptyState('Eşleşmelerini görmek için giriş yap.')); return; }
-  try {
-    const snap = await getDocs(query(collection(db,'matches'),where('participantUids','array-contains',user.uid)));
-    matchesContent.replaceChildren();
-    if (snap.empty) {
-      matchesContent.append(emptyState('Henüz eşleşmen yok. Bir plana ilgi gönder ya da planına ilgi gösteren birini kabul et.'));
-      return;
+  if (matchesError) { matchesContent.replaceChildren(emptyState('Eşleşmeler yüklenemedi. Lütfen sayfayı yenile.')); return; }
+  if (!matchesReady) { matchesContent.replaceChildren(emptyState('Eşleşmelerin yükleniyor…')); return; }
+  matchesContent.replaceChildren();
+  if (!myMatches.length) {
+    matchesContent.append(emptyState('Henüz eşleşmen yok. Bir plana ilgi gönder ya da planına ilgi gösteren birini kabul et.'));
+    return;
+  }
+  const map = readMap();
+  myMatches.forEach(m => {
+    const other = otherOf(m, user.uid);
+    const row = document.createElement('div');
+    row.className = 'match-row';
+    const info = document.createElement('div');
+    info.className = 'match-person';
+    const avatar = document.createElement('i');
+    avatar.className = 'miniavatar';
+    avatar.textContent = initials(other.name);
+    const label = document.createElement('div');
+    label.className = 'match-label';
+    const title = document.createElement('strong');
+    title.textContent = `${other.name} · ${m.movie || 'Film eşleşmesi'}`;
+    const sub = document.createElement('div');
+    sub.className = 'match-sub';
+    sub.textContent = [m.cinema || 'Sinema belli değil', formatWhen(m.when)].filter(Boolean).join(' · ');
+    const preview = document.createElement('div');
+    preview.className = 'match-preview';
+    if (m.status === 'blocked') preview.textContent = 'Sohbet engellendi';
+    else if (m.lastMessageText) preview.textContent = (m.lastSenderUid === user.uid ? 'Sen: ' : '') + m.lastMessageText;
+    else preview.textContent = 'Henüz mesaj yok. Merhaba de!';
+    label.append(title, sub, preview);
+    info.append(avatar, label);
+    const unread = isUnread(m, user.uid, map);
+    if (unread) row.classList.add('unread');
+    const buttons = document.createElement('div');
+    buttons.className = 'match-actions';
+    const chat = document.createElement('button');
+    chat.type = 'button';
+    chat.className = 'match-accept';
+    chat.textContent = unread ? 'Yeni mesaj' : 'Mesaj';
+    chat.onclick = () => openChat(m.id);
+    buttons.append(chat);
+    row.append(info, buttons);
+    matchesContent.append(row);
+  });
+}
+
+function openMatches() {
+  matchesView = 'matches';
+  matchesModal.classList.add('show');
+  renderMatches();
+}
+
+// ───────── Sohbet ─────────
+const chatModal = document.getElementById('chatModal');
+const chatList = document.getElementById('chatList');
+const chatForm = document.getElementById('chatForm');
+const chatInput = document.getElementById('chatInput');
+const chatBlocked = document.getElementById('chatBlocked');
+const chatMenu = document.getElementById('chatMenu');
+const chatMenuBtn = document.getElementById('chatMenuBtn');
+const chatBlockBtn = document.getElementById('chatBlock');
+const chatReportForm = document.getElementById('chatReportForm');
+
+function activeMatch() { return myMatches.find(m => m.id === activeChatId) || null; }
+
+function openChat(matchId) {
+  const user = auth.currentUser;
+  const m = myMatches.find(x => x.id === matchId);
+  if (!user || !m) return;
+  activeChatId = matchId;
+  markRead(matchId);
+  updateMatchBadges();
+  const other = otherOf(m, user.uid);
+  document.getElementById('chatTitle').textContent = other.name;
+  document.getElementById('chatSub').textContent = [m.movie, m.cinema, formatWhen(m.when)].filter(Boolean).join(' · ');
+  chatList.replaceChildren(emptyState('Mesajlar yükleniyor…'));
+  chatMenu.hidden = true;
+  chatReportForm.hidden = true;
+  chatReportForm.reset();
+  matchesModal.classList.remove('show');
+  chatModal.classList.add('show');
+  refreshChatState();
+  if (stopChatListener) stopChatListener();
+  stopChatListener = onSnapshot(
+    query(collection(db,'matches',matchId,'messages'), orderBy('createdAt','desc'), limit(200)),
+    snap => {
+      if (activeChatId !== matchId) return;
+      renderMessages(snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })).reverse(), user.uid);
+      markRead(matchId);
+      updateMatchBadges();
+    },
+    error => {
+      console.error('Chat listener failed:', error);
+      chatList.replaceChildren(emptyState('Mesajlar yüklenemedi. Lütfen tekrar dene.'));
     }
-    snap.forEach(d => {
-      const m = d.data();
-      const row = document.createElement('div');
-      row.className = 'match-row';
-      const info = document.createElement('div');
-      info.className = 'match-person';
-      const avatar = document.createElement('i');
-      avatar.className = 'miniavatar';
-      avatar.textContent = '🍿';
-      const label = document.createElement('div');
-      const title = document.createElement('strong');
-      title.textContent = m.movie || 'Film eşleşmesi';
-      const sub = document.createElement('div');
-      sub.className = 'profile-help';
-      sub.style.margin = '3px 0 0';
-      const other = (m.participantNames || []).filter((n,i)=>m.participantUids[i] !== user.uid);
-      const whenText = m.when ? new Date(m.when).toLocaleString('tr-TR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
-      sub.textContent = [other.join(', ') || 'FIYOMO üyesi', m.cinema || 'Sinema belli değil', whenText].filter(Boolean).join(' · ');
-      label.append(title,sub);
-      info.append(avatar,label);
-      row.append(info);
-      matchesContent.append(row);
-    });
-  } catch(error) {
-    console.error('Matches load failed:',error);
-    matchesContent.replaceChildren(emptyState('Eşleşmeler yüklenemedi. Lütfen tekrar dene.'));
+  );
+  if (!chatForm.hidden) setTimeout(() => chatInput.focus(), 50);
+}
+
+function renderMessages(messages, uid) {
+  const firstRender = !chatList.querySelector('.chat-bubble');
+  const stick = firstRender || chatList.scrollHeight - chatList.scrollTop - chatList.clientHeight < 80;
+  chatList.replaceChildren();
+  if (!messages.length) {
+    chatList.append(emptyState('İlk mesajı sen yaz: saati ve buluşma noktasını netleştirin. 🍿'));
+    return;
+  }
+  let lastDay = '';
+  messages.forEach(msg => {
+    const time = tsMillis(msg.createdAt) || Date.now();
+    const day = new Date(time).toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
+    if (day !== lastDay) {
+      const sep = document.createElement('div');
+      sep.className = 'chat-day';
+      sep.textContent = day;
+      chatList.append(sep);
+      lastDay = day;
+    }
+    const bubble = document.createElement('div');
+    bubble.className = 'chat-bubble' + (msg.senderUid === uid ? ' mine' : '');
+    const text = document.createElement('p');
+    text.textContent = msg.text;
+    const meta = document.createElement('small');
+    meta.textContent = new Date(time).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    bubble.append(text, meta);
+    chatList.append(bubble);
+  });
+  if (stick) chatList.scrollTop = chatList.scrollHeight;
+}
+
+function refreshChatState() {
+  const m = activeMatch();
+  const uid = auth.currentUser?.uid;
+  if (!m || !uid) { closeChat(); return; }
+  const blocked = m.status === 'blocked';
+  const byMe = blocked && m.blockedBy === uid;
+  chatForm.hidden = blocked;
+  chatBlocked.hidden = !blocked;
+  chatBlocked.replaceChildren();
+  if (blocked) {
+    const p = document.createElement('p');
+    p.textContent = byMe ? 'Bu kişiyi engelledin. Mesaj gönderemezsiniz.' : 'Bu sohbet artık kullanılamıyor.';
+    chatBlocked.append(p);
+    if (byMe) {
+      const undo = document.createElement('button');
+      undo.type = 'button';
+      undo.className = 'match-muted';
+      undo.textContent = 'Engeli kaldır';
+      undo.onclick = () => setBlocked(false);
+      chatBlocked.append(undo);
+    }
+  }
+  chatBlockBtn.textContent = byMe ? 'Engeli kaldır' : 'Engelle';
+  chatBlockBtn.disabled = blocked && !byMe;
+}
+
+function closeChat() {
+  if (stopChatListener) { stopChatListener(); stopChatListener = null; }
+  if (activeChatId) markRead(activeChatId);
+  activeChatId = null;
+  chatModal?.classList.remove('show');
+  updateMatchBadges();
+}
+
+chatForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  const user = auth.currentUser;
+  const m = activeMatch();
+  const text = chatInput.value.trim();
+  if (!user || !m || !text || m.status !== 'matched') return;
+  if (text.length > 1000) { showToast('Mesaj en fazla 1000 karakter olabilir.'); return; }
+  const send = chatForm.querySelector('button[type=submit]');
+  send.disabled = true;
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(collection(db,'matches',m.id,'messages')), { senderUid: user.uid, text, createdAt: serverTimestamp() });
+    batch.update(doc(db,'matches',m.id), { lastMessageAt: serverTimestamp(), lastMessageText: text.slice(0, 140), lastSenderUid: user.uid });
+    chatInput.value = '';
+    await batch.commit();
+  } catch (error) {
+    console.error('Send message failed:', error);
+    if (!chatInput.value) chatInput.value = text;
+    showToast('Mesaj gönderilemedi. Lütfen tekrar dene.');
+  } finally {
+    send.disabled = false;
+    chatInput.focus();
+  }
+});
+
+async function setBlocked(block) {
+  const user = auth.currentUser;
+  const m = activeMatch();
+  if (!user || !m) return;
+  const other = otherOf(m, user.uid);
+  if (block && !confirm(`${other.name} engellensin mi? Birbirinize mesaj gönderemezsiniz. İstediğin zaman engeli kaldırabilirsin.`)) return;
+  try {
+    await updateDoc(doc(db,'matches',m.id), block
+      ? { status: 'blocked', blockedBy: user.uid }
+      : { status: 'matched', blockedBy: deleteField() });
+    showToast(block ? `${other.name} engellendi.` : 'Engel kaldırıldı.');
+  } catch (error) {
+    console.error('Block toggle failed:', error);
+    showToast('İşlem yapılamadı. Lütfen tekrar dene.');
   }
 }
+
+chatMenuBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  chatMenu.hidden = !chatMenu.hidden;
+  chatMenuBtn.setAttribute('aria-expanded', String(!chatMenu.hidden));
+});
+document.addEventListener('click', e => {
+  if (!chatMenu.hidden && !chatMenu.contains(e.target)) { chatMenu.hidden = true; chatMenuBtn.setAttribute('aria-expanded', 'false'); }
+});
+chatBlockBtn.addEventListener('click', () => {
+  chatMenu.hidden = true;
+  const m = activeMatch();
+  setBlocked(!(m?.status === 'blocked' && m.blockedBy === auth.currentUser?.uid));
+});
+document.getElementById('chatReport').addEventListener('click', () => {
+  chatMenu.hidden = true;
+  chatReportForm.hidden = false;
+  chatReportForm.querySelector('select').focus();
+});
+document.getElementById('chatReportCancel').addEventListener('click', () => { chatReportForm.hidden = true; chatReportForm.reset(); });
+chatReportForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  const user = auth.currentUser;
+  const m = activeMatch();
+  if (!user || !m) return;
+  const other = otherOf(m, user.uid);
+  const reason = document.getElementById('reportReason').value;
+  const details = document.getElementById('reportDetails').value.trim().slice(0, 1000);
+  const submit = chatReportForm.querySelector('button[type=submit]');
+  submit.disabled = true;
+  try {
+    const data = { reporterUid: user.uid, reportedUid: other.uid, matchId: m.id, reason, createdAt: serverTimestamp() };
+    if (details) data.details = details;
+    await addDoc(collection(db,'reports'), data);
+    chatReportForm.hidden = true;
+    chatReportForm.reset();
+    showToast('Şikâyetin bize ulaştı, inceleyeceğiz. Teşekkürler.');
+    if (m.status === 'matched' && document.getElementById('reportAlsoBlock').checked) await setBlocked(true);
+  } catch (error) {
+    console.error('Report failed:', error);
+    showToast('Şikâyet gönderilemedi. Lütfen tekrar dene.');
+  } finally {
+    submit.disabled = false;
+  }
+});
+document.getElementById('closeChat').onclick = closeChat;
+document.getElementById('chatBack').onclick = () => { closeChat(); openMatches(); };
+chatModal.addEventListener('click', e => { if (e.target === chatModal) closeChat(); });
 document.getElementById('navMatches').onclick = e => { e.preventDefault(); openMatches(); };
 document.getElementById('mobileMatches').onclick = e => { e.preventDefault(); openMatches(); };
 document.getElementById('mobileProfile').onclick = e => { e.preventDefault(); accountBtn.click(); };
@@ -772,6 +1055,7 @@ onAuthStateChanged(auth, async user => {
   if (user) {
     showSignedInUser(user);
     startSharedFeed();
+    startMatchesListener(user);
     window.dispatchEvent(new Event('fiyomoUserChanged'));
     try {
       await loadOrCreateProfile(user);
@@ -781,6 +1065,7 @@ onAuthStateChanged(auth, async user => {
     }
   } else {
     currentProfile = null;
+    stopMatches();
     if (stopInvitesListener) { stopInvitesListener(); stopInvitesListener = null; }
     liveInvites = [];
     renderSharedInvites();
