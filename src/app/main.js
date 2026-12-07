@@ -1592,7 +1592,7 @@ window.addEventListener('appinstalled', () => { installBtn.hidden = true; deferr
 // ───────── Bildirimler (Faz 2, Firebase Cloud Messaging) ─────────
 // Web Push genel anahtarı (Firebase Console → Proje ayarları → Cloud Messaging →
 // Web Push sertifikaları). Bu anahtar herkese açıktır; gizli değildir.
-const VAPID_KEY = '';
+const VAPID_KEY = 'BDbU2e64dfwLvM5YOrOgnREvoDaw7vl_47rkMg12pALU0stz_7AQsHWzsEg1rgDrMgPKmpMuKCskA3msChMs1W8';
 const notifyToggle = document.getElementById('notifyToggle');
 const notifyStatus = document.getElementById('notifyStatus');
 const notifyPrompt = document.getElementById('notifyPrompt');
