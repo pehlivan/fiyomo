@@ -227,12 +227,16 @@
 
 
 <div class="modalback" id="matchesModal">
-  <div class="modal matches-modal">
+  <div class="modal matches-modal" role="dialog" aria-labelledby="connHeading">
     <button class="close" id="closeMatches" type="button" aria-label="Kapat">×</button>
-    <div class="eyebrow">FIYOMO BAĞLANTILARIN</div>
-    <h2>Eşleşmeler ve ilgiler</h2>
-    <p>Planlarına ilgi gösterenler ve eşleştiğin kişiler.</p>
-    <div id="matchesContent"><div class="empty-state">Eşleşmelerini görmek için giriş yap.</div></div>
+    <h2 id="connHeading">Bağlantılarım</h2>
+    <p>Planların, eşleşmelerin ve sohbetlerin burada.</p>
+    <div class="conn-tabs" id="connTabs" role="tablist">
+      <button type="button" role="tab" data-tab="interests">Yeni ilgiler <span class="tab-count" hidden></span></button>
+      <button type="button" role="tab" data-tab="matches">Eşleşmeler <span class="tab-count" hidden></span></button>
+      <button type="button" role="tab" data-tab="chats">Sohbetler <span class="tab-count" hidden></span></button>
+    </div>
+    <div id="matchesContent" class="conn-list"><div class="empty-state">Eşleşmelerini görmek için giriş yap.</div></div>
   </div>
 </div>
 
@@ -313,10 +317,36 @@
     <p class="swipe-hint">Sağa kaydır: ilgileniyorum · Sola kaydır: geç. Klavyede ← → tuşları da çalışır.</p>
     <div class="swipe-deck" id="swipeDeck" aria-live="polite"></div>
     <div class="swipe-controls" id="swipeControls">
-      <button class="swipe-btn skip" id="swipeSkip" type="button" aria-label="Geç">✕</button>
-      <button class="swipe-btn undo" id="swipeUndo" type="button" aria-label="Son geçtiğini geri al" disabled>↺</button>
-      <button class="swipe-btn like" id="swipeLike" type="button" aria-label="İlgileniyorum">♥</button>
+      <button class="swipe-btn skip" id="swipeSkip" type="button" aria-label="Geç"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button class="swipe-btn undo" id="swipeUndo" type="button" aria-label="Son geçtiğini geri al" disabled><svg viewBox="0 0 24 24"><path d="M4 9h11a5 5 0 0 1 0 10H8"/><path d="M8 5 4 9l4 4"/></svg></button>
+      <button class="swipe-btn like" id="swipeLike" type="button" aria-label="İlgileniyorum"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
     </div>
+  </div>
+</div>
+
+<!-- Eşleştiniz! -->
+<div class="modalback celebrate-back" id="celebrateModal">
+  <div class="modal celebrate-modal" role="dialog" aria-labelledby="celebrateTitle">
+    <button class="close" id="closeCelebrate" type="button" aria-label="Kapat">×</button>
+    <div class="confetti" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="celebrate-brand"><img src="/assets/fiyomo-mark.svg" alt="" width="26" height="26"> FIYOMO</div>
+    <h2 id="celebrateTitle">Eşleştiniz!</h2>
+    <div class="celebrate-faces">
+      <span class="celebrate-face" id="celebrateMe"></span>
+      <span class="celebrate-heart" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></span>
+      <span class="celebrate-face" id="celebrateOther"></span>
+    </div>
+    <p class="celebrate-sub" id="celebrateSub">Aynı filmi birlikte izlemek istiyorsunuz!</p>
+    <div class="celebrate-plan">
+      <span class="celebrate-poster" id="celebratePoster"></span>
+      <div>
+        <strong id="celebrateMovie">Film</strong>
+        <small id="celebrateCinema"></small>
+        <small id="celebrateWhen"></small>
+      </div>
+    </div>
+    <button class="celebrate-go" id="celebrateChat" type="button">Mesajlaşmaya başla</button>
+    <button class="celebrate-later" id="celebrateLater" type="button">Daha sonra</button>
   </div>
 </div>
 

@@ -625,6 +625,7 @@ function renderSharedInvites() {
   }
   window.fiyomoApplyDateFilter?.();
   if (typeof refreshSwipeDeck === 'function') refreshSwipeDeck();
+  try { updateConnCounts(); } catch { /* henüz hazır değil */ }
 }
 
 async function loadMyInterest(invite) {
@@ -774,6 +775,48 @@ function whenLabel(whenIso) {
   return `${day} · ${when.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`;
 }
 
+// Çizgi ikonlar (sabit SVG; kullanıcı verisi içermez).
+const ICON_PATHS = {
+  ticket: '<path d="M3 9a3 3 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a3 3 0 0 0 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1z"/><path d="M14 5v2M14 11v2M14 17v2"/>',
+  popcorn: '<path d="M6 9h12l-1.5 11h-9z"/><path d="M8.5 9V8a3.5 3.5 0 0 1 7 0v1M10 9l.5 11M14 9l-.5 11"/>',
+  people: '<circle cx="8" cy="8" r="3.2"/><circle cx="16.5" cy="8" r="3.2"/><path d="M2.5 20a5.5 5.5 0 0 1 11 0M12.5 15.2A5.5 5.5 0 0 1 22 19.5"/>',
+  spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  pin: '<path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/>',
+  film: '<rect x="3" y="9" width="18" height="11" rx="2"/><path d="m3.5 9 1.6-4.2 15.4 1.3L20 9M8.4 5.1 10 9M14 5.6 15.3 9"/>',
+  chat: '<path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.1A8 8 0 1 1 20 12z"/>',
+  heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>'
+};
+function icon(name, className = 'ico') {
+  const span = document.createElement('span');
+  span.className = className;
+  span.setAttribute('aria-hidden', 'true');
+  span.innerHTML = `<svg viewBox="0 0 24 24">${ICON_PATHS[name] || ''}</svg>`;
+  return span;
+}
+function kindIcon(kind) { return ({ tickets: 'ticket', popcorn: 'popcorn', looking: 'people', spontaneous: 'spark' })[kind] || 'film'; }
+// Avatar: fotoğraf (yalnızca izinli adresler) ya da baş harfler.
+function avatarEl(name, photo, className = 'avatar') {
+  const el = document.createElement('span');
+  el.className = className;
+  const url = cssImageUrl(photo || '');
+  if (url) { el.style.backgroundImage = url; el.classList.add('has-photo'); }
+  else el.textContent = initials(name);
+  return el;
+}
+function withIcon(name, text, className) {
+  const el = document.createElement('span');
+  if (className) el.className = className;
+  el.append(icon(name), document.createTextNode(text));
+  return el;
+}
+function personMeta(p) {
+  return [Number.isInteger(p?.age) ? `${p.age}` : '', p?.district || ''].filter(Boolean).join(' · ');
+}
+
 function buildSwipeCard(item) {
   const card = document.createElement('article');
   card.className = 'swipe-card';
@@ -792,13 +835,7 @@ function buildSwipeCard(item) {
 
   const top = document.createElement('div');
   top.className = 'swipe-top';
-  const tag = document.createElement('span');
-  tag.className = 'swipe-tag';
-  tag.textContent = inviteTypeLabel(item.kind);
-  const time = document.createElement('span');
-  time.className = 'swipe-tag time';
-  time.textContent = whenLabel(item.when);
-  top.append(tag, time);
+  top.append(withIcon(kindIcon(item.kind), inviteTypeLabel(item.kind), 'swipe-tag'), withIcon('calendar', whenLabel(item.when), 'swipe-tag time'));
 
   const body = document.createElement('div');
   body.className = 'swipe-body';
@@ -806,54 +843,51 @@ function buildSwipeCard(item) {
   title.textContent = item.movie || 'Film planı';
   const cinema = document.createElement('p');
   cinema.className = 'swipe-cinema';
-  cinema.textContent = `📍 ${item.cinema || 'Sinema belli değil'}`;
+  cinema.append(withIcon('pin', item.cinema || 'Sinema belli değil'));
   const msg = document.createElement('p');
   msg.className = 'swipe-msg';
   msg.textContent = `“${defaultInviteMessage(item.kind)}”`;
 
   const host = document.createElement('div');
   host.className = 'swipe-host';
-  const avatar = document.createElement('i');
-  avatar.className = 'miniavatar';
-  avatar.textContent = initials(item.authorName);
-  const photo = cssImageUrl(item.authorPhoto || '');
-  if (photo) { avatar.style.backgroundImage = photo; avatar.style.backgroundSize = 'cover'; avatar.textContent = ''; }
+  const avatar = avatarEl(item.authorName, item.authorPhoto, 'avatar swipe-avatar');
   const hostText = document.createElement('div');
+  hostText.className = 'swipe-host-text';
   const hostName = document.createElement('strong');
   hostName.textContent = item.authorName || 'FIYOMO Üyesi';
   const hostMeta = document.createElement('small');
   hostText.append(hostName, hostMeta);
-  host.append(avatar, hostText);
-
+  const commonSlot = document.createElement('span');
+  commonSlot.className = 'swipe-common';
   const favRow = document.createElement('div');
   favRow.className = 'swipe-favs';
-  body.append(title, cinema, msg, host, favRow);
+  host.append(avatar, hostText, commonSlot, favRow);
+  body.append(title, cinema, msg, host);
 
   // Favori filmlerinde bu film varsa vurgula.
   const myFavs = normalizeFavs(currentProfile || {});
   if (item.movieId && myFavs.some(f => f.id === item.movieId)) {
     const fav = document.createElement('span');
     fav.className = 'swipe-tag fav';
-    fav.textContent = '⭐ Favorilerinde';
+    fav.append(icon('star'), document.createTextNode('Favorilerinde'));
     top.append(fav);
   }
 
   // Plan sahibinin profili: yaş, ilçe, favoriler ve ortak favoriler.
   getPublicProfile(item.ownerUid).then(p => {
     if (!p) return;
-    hostMeta.textContent = [Number.isInteger(p.age) ? `${p.age}` : '', p.district || ''].filter(Boolean).join(' · ');
+    if (Number.isInteger(p.age)) hostName.textContent = `${item.authorName || 'FIYOMO Üyesi'}, ${p.age}`;
+    if (p.district) hostMeta.replaceChildren(withIcon('pin', p.district));
     const theirs = normalizeFavs(p);
     if (!theirs.length) return;
     const mine = new Set(myFavs.map(filmKey));
     const common = theirs.filter(f => mine.has(filmKey(f)));
     if (common.length) {
-      const badge = document.createElement('span');
-      badge.className = 'common-badge';
-      badge.textContent = `🎬 ${common.length} ortak favori`;
-      badge.title = common.map(f => f.title).join(', ');
-      favRow.append(badge);
+      commonSlot.replaceChildren(icon('film'), document.createTextNode(`${common.length} ortak film`));
+      commonSlot.title = common.map(f => f.title).join(', ');
+      commonSlot.classList.add('on');
     }
-    [...common, ...theirs.filter(f => !common.includes(f))].slice(0, 5).forEach(f => {
+    [...common, ...theirs.filter(f => !common.includes(f))].slice(0, 4).forEach(f => {
       const t = posterThumb(f, 'swipe-fav-poster');
       t.title = f.title;
       favRow.append(t);
@@ -872,9 +906,7 @@ function renderSwipeDeck() {
   if (!list.length) {
     const empty = document.createElement('div');
     empty.className = 'swipe-empty';
-    const icon = document.createElement('div');
-    icon.className = 'swipe-empty-icon';
-    icon.textContent = '🍿';
+    const emptyIcon = icon('popcorn', 'swipe-empty-icon');
     const h = document.createElement('strong');
     h.textContent = 'Şimdilik bu kadar!';
     const p = document.createElement('p');
@@ -895,7 +927,7 @@ function renderSwipeDeck() {
       again.onclick = () => { try { localStorage.removeItem(skipKey()); } catch { /* yok say */ } lastSkipped = null; renderSwipeDeck(); };
       actions.append(again);
     }
-    empty.append(icon, h, p, actions);
+    empty.append(emptyIcon, h, p, actions);
     swipeDeck.append(empty);
     return;
   }
@@ -1031,75 +1063,193 @@ async function showPersonFavorites(uid, container) {
   }
 }
 
-async function openInviteInterests(invite) {
-  matchesView = 'interests';
-  matchesContent.replaceChildren(emptyState('İlgilenenler yükleniyor…'));
-  matchesModal.classList.add('show');
-  try {
-    const snap = await getDocs(collection(db,'movieDates',invite.id,'interests'));
-    matchesContent.replaceChildren();
-    const pending = snap.docs.filter(d => d.data().status === 'pending');
-    if (!pending.length) {
-      matchesContent.append(emptyState('Henüz bekleyen ilgi yok. Yeni ilgilenenler burada görünecek.'));
-      return;
+// ───────── Bağlantılarım: Yeni ilgiler / Eşleşmeler / Sohbetler (Faz 2 tasarım) ─────────
+const connTabs = document.getElementById('connTabs');
+let interestsFilter = null; // yalnızca tek bir planın ilgileri gösterilecekse plan kimliği
+
+function myOpenInvites() {
+  const uid = auth.currentUser?.uid;
+  return uid ? liveInvites.filter(x => x.ownerUid === uid && isUpcoming(x)) : [];
+}
+function invitePosterPath(url) {
+  // Plan belgelerinde tam TMDB adresi saklanır; posterThumb yalnızca yolu ister.
+  const m = typeof url === 'string' && url.match(/^https:\/\/image\.tmdb\.org\/t\/p\/w\d+(\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp))$/);
+  return m ? m[1] : '';
+}
+function setConnTab(tab) {
+  matchesView = tab;
+  connTabs.querySelectorAll('button').forEach(b => {
+    const on = b.dataset.tab === tab;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+}
+function updateConnCounts() {
+  const uid = auth.currentUser?.uid;
+  const map = readMap();
+  const counts = {
+    interests: myOpenInvites().reduce((s, x) => s + (x.interestCount || 0), 0),
+    matches: myMatches.length,
+    chats: uid ? myMatches.filter(m => isUnread(m, uid, map)).length : 0
+  };
+  connTabs.querySelectorAll('button').forEach(b => {
+    const el = b.querySelector('.tab-count');
+    const n = counts[b.dataset.tab] || 0;
+    el.hidden = !n;
+    el.textContent = n > 9 ? '9+' : String(n);
+  });
+}
+connTabs.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+  interestsFilter = null;
+  openConnections(b.dataset.tab);
+}));
+
+// Ortak kart: kişi + plan + sağda eylem düğmesi.
+function connCard({ name, photo, uid, label, movie, poster, when, cinema, preview, unread, action }) {
+  const card = document.createElement('article');
+  card.className = 'conn-card' + (unread ? ' unread' : '') + (label ? ' fresh' : '');
+  if (label) {
+    const tag = document.createElement('span');
+    tag.className = 'conn-label';
+    tag.textContent = label;
+    card.append(tag);
+  }
+  const main = document.createElement('div');
+  main.className = 'conn-main';
+  const avatar = avatarEl(name, photo, 'avatar conn-avatar');
+  const text = document.createElement('div');
+  text.className = 'conn-text';
+  const title = document.createElement('strong');
+  title.textContent = name || 'FIYOMO üyesi';
+  const meta = document.createElement('small');
+  meta.className = 'conn-meta';
+  text.append(title, meta);
+  const extra = document.createElement('div');
+  extra.className = 'conn-extra';
+  text.append(extra);
+  if (preview) {
+    const p = document.createElement('div');
+    p.className = 'conn-preview';
+    p.textContent = preview;
+    text.append(p);
+  }
+  const thumb = posterThumb({ poster: poster || '' }, 'conn-poster');
+  if (movie) thumb.title = movie;
+  main.append(avatar, text, thumb);
+  if (action) main.append(action);
+  const foot = document.createElement('div');
+  foot.className = 'conn-foot';
+  if (movie) foot.append(withIcon('film', movie));
+  if (when) foot.append(withIcon('calendar', formatWhen(when)));
+  if (cinema) foot.append(withIcon('pin', cinema));
+  card.append(main, foot);
+  if (uid) getPublicProfile(uid).then(p => {
+    if (!p) return;
+    if (Number.isInteger(p.age)) title.textContent = `${name || 'FIYOMO üyesi'}, ${p.age}`;
+    if (p.district) meta.replaceChildren(withIcon('pin', p.district));
+    if (!photo && p.photoURL && cssImageUrl(p.photoURL)) {
+      avatar.textContent = '';
+      avatar.style.backgroundImage = cssImageUrl(p.photoURL);
+      avatar.classList.add('has-photo');
     }
-    pending.forEach(d => {
-      const person = d.data();
-      const row = document.createElement('div');
-      row.className = 'match-row';
-      const who = document.createElement('div');
-      who.className = 'match-person';
-      const avatar = document.createElement('i');
-      avatar.className = 'miniavatar';
-      avatar.textContent = initials(person.displayName);
-      const label = document.createElement('strong');
-      label.textContent = person.displayName || 'FIYOMO Üyesi';
-      const info = document.createElement('div');
-      info.className = 'match-label';
-      info.append(label);
-      who.append(avatar,info);
-      showPersonFavorites(d.id, info);
-      const buttons = document.createElement('div');
-      buttons.className = 'match-actions';
-      const accept = document.createElement('button');
-      accept.className = 'match-accept';
-      accept.textContent = 'Kabul et';
-      accept.onclick = async () => {
-        accept.disabled = true;
-        try {
-          await updateDoc(doc(db,'movieDates',invite.id,'interests',d.id),{status:'accepted',updatedAt:serverTimestamp()});
-          const matchId = `${invite.id}_${d.id}`;
-          await setDoc(doc(db,'matches',matchId),{
-            inviteId:invite.id,
-            hostUid:invite.ownerUid,
-            participantUids:[invite.ownerUid,d.id],
-            participantNames:[invite.authorName || 'FIYOMO Üyesi',person.displayName],
-            movie:invite.movie,
-            cinema:invite.cinema,
-            when:invite.when,
-            status:'matched',
-            createdAt:serverTimestamp()
-          });
-          showToast(`${person.displayName || 'Bir FIYOMO üyesi'} ile eşleştin!`);
-          notifyEvent('match', { matchId });
-          syncOwnInterestCount(invite);
-          openMatches();
-        } catch(error) {
-          console.error('Accept interest failed:',error);
-          showToast('Kabul edilemedi. Lütfen tekrar dene.');
-          accept.disabled = false;
-        }
-      };
-      buttons.append(accept);
-      row.append(who,buttons);
-      matchesContent.append(row);
+  });
+  return { card, extra };
+}
+function roundAction(iconName, label, onClick, className = '') {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'conn-action ' + className;
+  b.setAttribute('aria-label', label);
+  b.title = label;
+  b.append(icon(iconName));
+  b.onclick = onClick;
+  return b;
+}
+
+async function acceptInterest(invite, personId, person, button) {
+  button.disabled = true;
+  try {
+    await updateDoc(doc(db,'movieDates',invite.id,'interests',personId),{status:'accepted',updatedAt:serverTimestamp()});
+    const matchId = `${invite.id}_${personId}`;
+    await setDoc(doc(db,'matches',matchId),{
+      inviteId:invite.id,
+      hostUid:invite.ownerUid,
+      participantUids:[invite.ownerUid,personId],
+      participantNames:[invite.authorName || 'FIYOMO Üyesi',person.displayName],
+      movie:invite.movie,
+      cinema:invite.cinema,
+      when:invite.when,
+      status:'matched',
+      createdAt:serverTimestamp()
     });
+    notifyEvent('match', { matchId });
+    syncOwnInterestCount(invite);
+    interestsFilter = null;
+    openConnections('matches');
+    // Kutlama ekranı eşleşme dinleyicisinden gelir (iki taraf için aynı akış).
   } catch(error) {
-    console.error('Loading invite interests failed:',error);
-    matchesContent.replaceChildren(emptyState('İlgilenenler yüklenemedi. Lütfen tekrar dene.'));
+    console.error('Accept interest failed:',error);
+    showToast('Kabul edilemedi. Lütfen tekrar dene.');
+    button.disabled = false;
   }
 }
 
+let interestsSeq = 0;
+async function renderInterests() {
+  const seq = ++interestsSeq;
+  const invites = myOpenInvites().filter(x => !interestsFilter || x.id === interestsFilter);
+  if (interestsFilter && !invites.length) {
+    const one = liveInvites.find(x => x.id === interestsFilter);
+    if (one) invites.push(one);
+  }
+  matchesContent.replaceChildren(emptyState('İlgilenenler yükleniyor…'));
+  if (!invites.length) {
+    matchesContent.replaceChildren(emptyState('Açık planın yok. Bir plan paylaş, ilgilenenler burada görünsün.'));
+    return;
+  }
+  try {
+    const groups = await Promise.all(invites.map(async inv => {
+      const snap = await getDocs(collection(db,'movieDates',inv.id,'interests'));
+      return snap.docs.filter(d => d.data().status === 'pending').map(d => ({ inv, id: d.id, person: d.data() }));
+    }));
+    if (seq !== interestsSeq || matchesView !== 'interests') return;
+    const rows = groups.flat().sort((a, b) => tsMillis(b.person.updatedAt) - tsMillis(a.person.updatedAt));
+    matchesContent.replaceChildren();
+    if (interestsFilter) {
+      const all = document.createElement('button');
+      all.type = 'button';
+      all.className = 'conn-filter';
+      all.textContent = `${invites[0].movie || 'Bu plan'} için ilgilenenler · Tüm planlarım`;
+      all.onclick = () => { interestsFilter = null; renderInterests(); };
+      matchesContent.append(all);
+    }
+    if (!rows.length) {
+      matchesContent.append(emptyState('Henüz bekleyen ilgi yok. Yeni ilgilenenler burada görünecek.'));
+      return;
+    }
+    rows.forEach(({ inv, id, person }) => {
+      const accept = document.createElement('button');
+      accept.type = 'button';
+      accept.className = 'conn-accept';
+      accept.append(icon('check'), document.createTextNode('Kabul et'));
+      accept.onclick = () => acceptInterest(inv, id, person, accept);
+      const { card, extra } = connCard({
+        name: person.displayName, photo: person.photoURL, uid: id, label: 'Yeni ilgi',
+        movie: inv.movie, poster: invitePosterPath(inv.moviePoster), when: inv.when, cinema: inv.cinema, action: accept
+      });
+      showPersonFavorites(id, extra);
+      matchesContent.append(card);
+    });
+  } catch (error) {
+    console.error('Loading interests failed:', error);
+    if (seq === interestsSeq) matchesContent.replaceChildren(emptyState('İlgilenenler yüklenemedi. Lütfen tekrar dene.'));
+  }
+}
+
+async function openInviteInterests(invite) {
+  interestsFilter = invite.id;
+  openConnections('interests');
+}
 // ───────── Eşleşmeler (canlı) ve mesajlaşma (Faz 1) ─────────
 let myMatches = [];
 let matchesReady = false;
@@ -1150,12 +1300,14 @@ function startMatchesListener(user) {
     matchesReady = true;
     matchesError = false;
     updateMatchBadges();
-    if (matchesModal.classList.contains('show') && matchesView === 'matches') renderMatches();
+    updateConnCounts();
+    if (matchesModal.classList.contains('show') && matchesView !== 'interests') renderMatches();
+    checkNewMatches(user.uid);
     if (activeChatId) refreshChatState();
   }, error => {
     console.error('Matches listener failed:', error);
     matchesError = true;
-    if (matchesModal.classList.contains('show') && matchesView === 'matches') renderMatches();
+    if (matchesModal.classList.contains('show') && matchesView !== 'interests') renderMatches();
   });
 }
 function stopMatches() {
@@ -1168,59 +1320,115 @@ function stopMatches() {
 
 function renderMatches() {
   const user = auth.currentUser;
-  if (!user) { matchesContent.replaceChildren(emptyState('Eşleşmelerini görmek için giriş yap.')); return; }
+  if (!user) { matchesContent.replaceChildren(emptyState('Bağlantılarını görmek için giriş yap.')); return; }
   if (matchesError) { matchesContent.replaceChildren(emptyState('Eşleşmeler yüklenemedi. Lütfen sayfayı yenile.')); return; }
   if (!matchesReady) { matchesContent.replaceChildren(emptyState('Eşleşmelerin yükleniyor…')); return; }
+  const chats = matchesView === 'chats';
+  const list = chats ? myMatches.filter(m => m.lastMessageText || m.status === 'blocked') : myMatches;
   matchesContent.replaceChildren();
-  if (!myMatches.length) {
-    matchesContent.append(emptyState('Henüz eşleşmen yok. Bir plana ilgi gönder ya da planına ilgi gösteren birini kabul et.'));
+  if (!list.length) {
+    matchesContent.append(emptyState(chats
+      ? 'Henüz sohbetin yok. Eşleştiğin biriyle ilk mesajı sen at!'
+      : 'Henüz eşleşmen yok. Bir plana ilgi gönder ya da planına ilgi gösteren birini kabul et.'));
     return;
   }
   const map = readMap();
-  myMatches.forEach(m => {
+  list.forEach(m => {
     const other = otherOf(m, user.uid);
-    const row = document.createElement('div');
-    row.className = 'match-row';
-    const info = document.createElement('div');
-    info.className = 'match-person';
-    const avatar = document.createElement('i');
-    avatar.className = 'miniavatar';
-    avatar.textContent = initials(other.name);
-    const label = document.createElement('div');
-    label.className = 'match-label';
-    const title = document.createElement('strong');
-    title.textContent = `${other.name} · ${m.movie || 'Film eşleşmesi'}`;
-    const sub = document.createElement('div');
-    sub.className = 'match-sub';
-    sub.textContent = [m.cinema || 'Sinema belli değil', formatWhen(m.when)].filter(Boolean).join(' · ');
-    const preview = document.createElement('div');
-    preview.className = 'match-preview';
-    if (m.status === 'blocked') preview.textContent = 'Sohbet engellendi';
-    else if (m.lastMessageText) preview.textContent = (m.lastSenderUid === user.uid ? 'Sen: ' : '') + m.lastMessageText;
-    else preview.textContent = 'Henüz mesaj yok. Merhaba de!';
-    label.append(title, sub, preview);
-    info.append(avatar, label);
     const unread = isUnread(m, user.uid, map);
-    if (unread) row.classList.add('unread');
-    const buttons = document.createElement('div');
-    buttons.className = 'match-actions';
-    const chat = document.createElement('button');
-    chat.type = 'button';
-    chat.className = 'match-accept';
-    chat.textContent = unread ? 'Yeni mesaj' : 'Mesaj';
-    chat.onclick = () => openChat(m.id);
-    buttons.append(chat);
-    row.append(info, buttons);
-    matchesContent.append(row);
+    const fresh = !m.lastMessageText && m.status !== 'blocked' && (!tsMillis(m.createdAt) || Date.now() - tsMillis(m.createdAt) < 48 * 3600 * 1000);
+    let preview = '';
+    if (m.status === 'blocked') preview = 'Sohbet engellendi';
+    else if (m.lastMessageText) preview = (m.lastSenderUid === user.uid ? 'Sen: ' : '') + m.lastMessageText;
+    else if (chats) preview = 'Henüz mesaj yok';
+    const inv = liveInvites.find(x => x.id === m.inviteId);
+    const { card } = connCard({
+      name: other.name, uid: other.uid, label: fresh ? 'Yeni eşleşme' : '',
+      movie: m.movie, poster: invitePosterPath(inv?.moviePoster), when: m.when, cinema: m.cinema,
+      preview: chats || unread ? preview : '', unread,
+      action: roundAction('chat', unread ? 'Yeni mesaj' : 'Mesaj yaz', () => openChat(m.id), unread ? 'unread' : '')
+    });
+    card.classList.add('clickable');
+    card.addEventListener('click', e => { if (!e.target.closest('button')) openChat(m.id); });
+    matchesContent.append(card);
   });
 }
 
-function openMatches() {
-  matchesView = 'matches';
+function renderConnections() {
+  updateConnCounts();
+  if (matchesView === 'interests') renderInterests();
+  else renderMatches();
+}
+function openConnections(tab = 'matches') {
+  setConnTab(tab);
   matchesModal.classList.add('show');
-  renderMatches();
+  renderConnections();
+}
+function openMatches() {
+  interestsFilter = null;
+  // Bekleyen ilgi varsa ve okunmamış sohbet yoksa önce ilgileri göster.
+  const uid = auth.currentUser?.uid;
+  const pending = myOpenInvites().reduce((s, x) => s + (x.interestCount || 0), 0);
+  const unread = uid ? myMatches.some(m => isUnread(m, uid)) : false;
+  openConnections(unread ? 'chats' : pending && !myMatches.length ? 'interests' : 'matches');
 }
 
+// ───────── Eşleştiniz! kutlaması ─────────
+const celebrateModal = document.getElementById('celebrateModal');
+let celebrateMatchId = null;
+const seenKey = () => `fiyomoSeenMatches:${auth.currentUser?.uid || ''}`;
+function checkNewMatches(uid) {
+  let seen;
+  try { seen = JSON.parse(localStorage.getItem(seenKey()) || 'null'); } catch { seen = null; }
+  const ids = myMatches.map(m => m.id);
+  if (!Array.isArray(seen)) { // ilk açılış: eski eşleşmeler için kutlama yok
+    try { localStorage.setItem(seenKey(), JSON.stringify(ids)); } catch { /* yok say */ }
+    return;
+  }
+  const seenSet = new Set(seen);
+  const fresh = myMatches.filter(m => !seenSet.has(m.id) && m.status === 'matched'
+    && (!tsMillis(m.createdAt) || Date.now() - tsMillis(m.createdAt) < 3 * 86400 * 1000));
+  if (!fresh.length) return;
+  try { localStorage.setItem(seenKey(), JSON.stringify([...seenSet, ...fresh.map(m => m.id)].slice(-300))); } catch { /* yok say */ }
+  const m = fresh[0];
+  if (activeChatId === m.id) return;
+  showCelebration(m, uid);
+}
+function fillFace(el, name, photo) {
+  el.replaceChildren();
+  el.style.backgroundImage = '';
+  el.classList.remove('has-photo');
+  const url = cssImageUrl(photo || '');
+  if (url) { el.style.backgroundImage = url; el.classList.add('has-photo'); }
+  else el.textContent = initials(name);
+}
+function showCelebration(m, uid) {
+  celebrateMatchId = m.id;
+  const other = otherOf(m, uid);
+  const me = auth.currentUser;
+  fillFace(document.getElementById('celebrateMe'), currentProfile?.displayName || me?.displayName, me?.photoURL);
+  fillFace(document.getElementById('celebrateOther'), other.name, '');
+  if (other.uid) getPublicProfile(other.uid).then(p => { if (p?.photoURL && celebrateMatchId === m.id) fillFace(document.getElementById('celebrateOther'), other.name, p.photoURL); });
+  document.getElementById('celebrateSub').textContent = `${other.name} ile aynı filmi birlikte izlemek istiyorsunuz!`;
+  const inv = liveInvites.find(x => x.id === m.inviteId);
+  const poster = document.getElementById('celebratePoster');
+  poster.replaceChildren(posterThumb({ poster: invitePosterPath(inv?.moviePoster) }, 'celebrate-poster-img'));
+  document.getElementById('celebrateMovie').textContent = m.movie || 'Film planı';
+  document.getElementById('celebrateCinema').replaceChildren(withIcon('pin', m.cinema || 'Sinema belli değil'));
+  document.getElementById('celebrateWhen').replaceChildren(withIcon('calendar', formatWhen(m.when) || ''));
+  celebrateModal.classList.remove('show');
+  void celebrateModal.offsetWidth; // animasyonu yeniden başlat
+  celebrateModal.classList.add('show');
+}
+function closeCelebration() { celebrateModal.classList.remove('show'); celebrateMatchId = null; }
+document.getElementById('closeCelebrate').addEventListener('click', closeCelebration);
+document.getElementById('celebrateLater').addEventListener('click', closeCelebration);
+celebrateModal.addEventListener('click', e => { if (e.target === celebrateModal) closeCelebration(); });
+document.getElementById('celebrateChat').addEventListener('click', () => {
+  const id = celebrateMatchId;
+  closeCelebration();
+  if (id) openChat(id);
+});
 // ───────── Sohbet ─────────
 const chatModal = document.getElementById('chatModal');
 const chatList = document.getElementById('chatList');
@@ -1422,7 +1630,7 @@ chatReportForm.addEventListener('submit', async e => {
   }
 });
 document.getElementById('closeChat').onclick = closeChat;
-document.getElementById('chatBack').onclick = () => { closeChat(); openMatches(); };
+document.getElementById('chatBack').onclick = () => { closeChat(); openConnections(matchesView === 'interests' ? 'matches' : matchesView); };
 chatModal.addEventListener('click', e => { if (e.target === chatModal) closeChat(); });
 document.getElementById('navMatches').onclick = e => { e.preventDefault(); openMatches(); };
 document.getElementById('mobileMatches').onclick = e => { e.preventDefault(); openMatches(); };
