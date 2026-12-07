@@ -406,7 +406,12 @@ function renderSharedInvites() {
     card.dataset.type = item.kind === 'looking' ? 'spontaneous' : item.kind;
     const poster = document.createElement('div');
     poster.className = 'poster';
-    poster.style.backgroundImage = 'linear-gradient(0deg,#171525aa,#17152522),linear-gradient(135deg,#FF5C5C,#1A1A2E)';
+    // Afiş yalnızca TMDB görsel sunucusundan kabul edilir.
+    const posterUrl = typeof item.moviePoster === 'string' && item.moviePoster.startsWith('https://image.tmdb.org/') ? cssImageUrl(item.moviePoster) : '';
+    poster.style.backgroundImage = posterUrl
+      ? `linear-gradient(0deg,#171525aa,#17152511),${posterUrl}`
+      : 'linear-gradient(0deg,#171525aa,#17152522),linear-gradient(135deg,#FF5C5C,#1A1A2E)';
+    if (posterUrl) poster.style.backgroundPosition = 'center 20%';
     const when = new Date(item.when);
     const today = when.toDateString() === new Date().toDateString();
     card.dataset.tonight = today ? '1' : '0';
@@ -676,7 +681,8 @@ matchesModal.addEventListener('click',e=>{if(e.target===matchesModal)matchesModa
 
 async function publishSharedInvite() {
   if (!auth.currentUser) { window.dispatchEvent(new Event('fiyomoAuthRequired')); return; }
-  if (!dateMovie.value.trim() || !dateCinema.value || !dateWhen.value) {
+  const movie = window.fiyomoSelectedMovie?.();
+  if (!movie || !dateCinema.value || !dateWhen.value) {
     showToast('Lütfen film, sinema ve tarih alanlarını doldur.');
     return;
   }
@@ -695,7 +701,9 @@ async function publishSharedInvite() {
       authorPhoto:profile.photoURL || user.photoURL || '',
       city:profile.city || 'İstanbul',
       kind:kindSelect.value,
-      movie:dateMovie.value.trim(),
+      movie:movie.title.slice(0, 120),
+      movieId:movie.id,
+      moviePoster:movie.poster,
       cinema:dateCinema.value,
       when:when.toISOString(),
       message:defaultInviteMessage(kindSelect.value),
@@ -704,7 +712,7 @@ async function publishSharedInvite() {
       createdAt:serverTimestamp()
     });
     closeModal();
-    dateMovie.value='';
+    window.fiyomoResetMovie?.();
     dateCinema.value='';
     dateWhen.value='';
     showToast('Film planın FIYOMO topluluğuyla paylaşıldı!');

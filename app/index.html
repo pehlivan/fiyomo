@@ -129,7 +129,7 @@
       </section>
     </div>
 
-    <div class="footerhint">FIYOMO · İSTANBUL PİLOT BETA · Harita verisi © OpenStreetMap katkıcıları</div>
+    <div class="footerhint">FIYOMO · İSTANBUL PİLOT BETA · Harita verisi © OpenStreetMap katkıcıları · Film verisi ve afişler <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>'den alınır; FIYOMO, TMDB tarafından onaylanmış değildir.</div>
   </main>
 
   <!-- Mobil alt bar -->
@@ -159,8 +159,14 @@
       </select>
     </div>
     <div class="field">
-      <label for="dateMovie">Film</label>
-      <input id="dateMovie" required maxlength="80" placeholder="Ne izliyoruz? (ör. Dune: Çöl Gezegeni)">
+      <label for="moviePick">Film</label>
+      <div class="movie-picker">
+        <img id="moviePickPoster" alt="" hidden>
+        <select id="moviePick">
+          <option value="" disabled selected>Vizyondaki filmler yükleniyor…</option>
+        </select>
+      </div>
+      <input id="dateMovie" maxlength="80" placeholder="Film adını yaz" hidden>
     </div>
     <div class="field">
       <label for="dateCinema">Sinema</label>
