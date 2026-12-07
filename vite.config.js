@@ -9,7 +9,9 @@ export default defineConfig({
     rollupOptions: {
       input: {
         landing: resolve(import.meta.dirname, 'index.html'),
-        app: resolve(import.meta.dirname, 'app/index.html')
+        app: resolve(import.meta.dirname, 'app/index.html'),
+  gizlilik: resolve(import.meta.dirname, 'gizlilik/index.html'),
+  kosullar: resolve(import.meta.dirname, 'kosullar/index.html')
       }
     }
   }

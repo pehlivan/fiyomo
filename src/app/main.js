@@ -1,6 +1,6 @@
 
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
-import { getFirestore, doc, getDoc, setDoc, serverTimestamp, collection, addDoc, onSnapshot, query, orderBy, getDocs, updateDoc, where } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import { getFirestore, doc, getDoc, setDoc, serverTimestamp, collection, addDoc, onSnapshot, query, orderBy, getDocs, updateDoc, where, writeBatch, increment } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import {
   getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
   createUserWithEmailAndPassword, signInWithEmailAndPassword,
@@ -49,6 +49,8 @@ function setMode(mode) {
   document.getElementById('signupTab').classList.toggle('active', signup);
   nameField.classList.toggle('auth-hidden', !signup);
   authName.required = signup;
+  document.getElementById('consentField').classList.toggle('auth-hidden', !signup);
+  document.getElementById('authConsent').required = signup;
   authPassword.autocomplete = signup ? 'new-password' : 'current-password';
   authHeading.textContent = signup ? 'FIYOMO hesabını oluştur.' : 'Film arkadaşını bul.';
   authDescription.textContent = signup ? 'Hesap oluştur ve film planlarını paylaşmaya başla.' : 'Film planı oluşturmak ve eşleşmek için giriş yap.';
@@ -328,6 +330,10 @@ getRedirectResult(auth).then(result => {
 
 authForm.addEventListener('submit', async event => {
   event.preventDefault();
+  if (authMode === 'signup' && !document.getElementById('authConsent').checked) {
+    setMessage('Devam etmek için 18 yaşından büyük olduğunu ve koşulları kabul ettiğini onaylamalısın.', 'error');
+    return;
+  }
   authSubmit.disabled = true;
   setMessage(authMode === 'signup' ? 'Hesabın oluşturuluyor…' : 'Giriş yapılıyor…');
   try {
@@ -531,6 +537,21 @@ async function refreshInviteInterestStates() {
   snapshot.forEach(item => syncOwnInterestCount(item));
 }
 
+// İlgi kaydı ve plan üzerindeki sayaç aynı toplu yazmada değişir (Faz 2b kuralı buna izin verir).
+// Kurallar henüz yayınlanmamışsa toplu yazma reddedilir; o zaman yalnızca ilgi kaydı yazılır
+// ve sayaç, plan sahibi uygulamayı açtığında düzeltilir.
+async function writeInterestWithCounter(interestRef, inviteId, delta, addToBatch, fallback) {
+  try {
+    const batch = writeBatch(db);
+    addToBatch(batch);
+    batch.update(doc(db,'movieDates',inviteId), { interestCount: increment(delta) });
+    await batch.commit();
+  } catch (error) {
+    if (error?.code !== 'permission-denied') throw error;
+    await fallback();
+  }
+}
+
 async function toggleInviteInterest(item, button) {
   const user = auth.currentUser;
   if (!user) { window.dispatchEvent(new Event('fiyomoAuthRequired')); return; }
@@ -544,20 +565,24 @@ async function toggleInviteInterest(item, button) {
       item.myInterest = existing.data();
       showToast('Bu planla zaten eşleştiniz.');
     } else if (status === 'pending') {
-      await updateDoc(interestRef,{status:'withdrawn',updatedAt:serverTimestamp()});
+      const change = {status:'withdrawn',updatedAt:serverTimestamp()};
+      await writeInterestWithCounter(interestRef, item.id, -1, b => b.update(interestRef, change), () => updateDoc(interestRef, change));
       item.myInterest = { ...existing.data(), status: 'withdrawn' };
+      item.interestCount = Math.max(0, (item.interestCount || 0) - 1);
       showToast('İlgini geri çektin.');
     } else {
       const profile = currentProfile || {};
-      await setDoc(interestRef,{
+      const data = {
         userUid:user.uid,
         displayName:(profile.displayName || user.displayName || user.email?.split('@')[0] || 'FIYOMO Üyesi').slice(0, 80),
         photoURL:user.photoURL || '',
         status:'pending',
         createdAt:serverTimestamp(),
         updatedAt:serverTimestamp()
-      });
+      };
+      await writeInterestWithCounter(interestRef, item.id, +1, b => b.set(interestRef, data), () => setDoc(interestRef, data));
       item.myInterest = { status: 'pending' };
+      item.interestCount = (item.interestCount || 0) + 1;
       showToast('İlgin plan sahibine iletildi!');
     }
   } catch(error) {
@@ -565,7 +590,7 @@ async function toggleInviteInterest(item, button) {
     showToast('İşlem yapılamadı. Lütfen tekrar dene.');
   } finally {
     // Kartı hemen güncelle; plan belgesi değişmediği için akış kendiliğinden yenilenmez.
-    liveInvites = liveInvites.map(x => x.id === item.id ? { ...x, myInterest: item.myInterest } : x);
+    liveInvites = liveInvites.map(x => x.id === item.id ? { ...x, myInterest: item.myInterest, interestCount: item.interestCount } : x);
     renderSharedInvites();
   }
 }

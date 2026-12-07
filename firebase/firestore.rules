@@ -1,0 +1,237 @@
+rules_version = '2';
+
+// FIYOMO Firestore Security Rules
+//
+// Faz 2a: `movieDates/{inviteId}/interests/{userId}` ve `matches/{matchId}`.
+// Faz 2b: `users`, `publicProfiles` ve `movieDates` alan doğrulamaları; ilgi sayacını
+//         (interestCount) ilgilenen kişinin yalnızca ±1 değiştirebilmesi.
+//
+// Test: firebase/ klasöründe `npm test` (Firebase Emulator, demo projesi; canlıya dokunmaz).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ───────── Ortak yardımcılar ─────────
+    function signedIn() { return request.auth != null; }
+    function isUser(uid) { return signedIn() && request.auth.uid == uid; }
+    function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function optStr(d, key, max) { return !(key in d) || str(d[key], 0, max); }
+    function strList(v, maxItems) { return v is list && v.size() <= maxItems; }
+    function optList(d, key, maxItems) { return !(key in d) || strList(d[key], maxItems); }
+    // Yazılan belgede değişen alanlar (oluşturmada tüm alanlar).
+    function touched() {
+      return resource == null
+        ? request.resource.data.keys()
+        : request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    // Yalnızca boş değer, Google profil fotoğrafı veya Firebase Storage adresi.
+    function okPhoto(v) {
+      return v == '' || (v is string && v.size() <= 2048 &&
+        v.matches('https://(lh[0-9]+[.]googleusercontent[.]com|firebasestorage[.]googleapis[.]com)/.*'));
+    }
+
+    function inviteDoc(inviteId) {
+      return get(/databases/$(database)/documents/movieDates/$(inviteId));
+    }
+
+    // ───────── users (Faz 2b) ─────────
+    // Özel belge: yalnızca sahibi okur/yazar; yalnızca bu alanlar yazılabilir.
+    match /users/{userId} {
+      allow read, delete: if isUser(userId);
+      allow create, update: if isUser(userId)
+        && touched().hasOnly(['uid', 'email', 'createdAt', 'updatedAt'])
+        && request.resource.data.get('uid', userId) == userId
+        && optStr(request.resource.data, 'email', 320);
+    }
+
+    // ───────── publicProfiles (Faz 2b) ─────────
+    // Giriş yapmış herkes okur; yalnızca sahibi yazar. Değişen alanlar doğrulanır
+    // (eski belgelerdeki tanımsız alanlar dokunulmadıkça engel olmaz).
+    function validPublicProfile(userId, d) {
+      return touched().hasOnly(['uid', 'displayName', 'photoURL', 'age', 'gender', 'city',
+                                'district', 'bio', 'languages', 'favoriteGenres',
+                                'favoriteMovies', 'createdAt', 'updatedAt'])
+        && d.get('uid', userId) == userId
+        && (!('displayName' in d) || str(d.displayName, 1, 80))
+        && (!('photoURL' in d) || okPhoto(d.photoURL))
+        && (!('age' in d) || d.age == null || (d.age is int && d.age >= 18 && d.age <= 99))
+        && optStr(d, 'gender', 20)
+        && optStr(d, 'city', 40)
+        && optStr(d, 'district', 50)
+        && optStr(d, 'bio', 300)
+        && optList(d, 'languages', 20)
+        && optList(d, 'favoriteGenres', 20)
+        && optList(d, 'favoriteMovies', 20);
+    }
+    match /publicProfiles/{userId} {
+      allow read: if signedIn();
+      allow create, update: if isUser(userId) && validPublicProfile(userId, request.resource.data);
+      allow delete: if isUser(userId);
+    }
+
+    // ───────── movieDates (Faz 2b) ─────────
+    function validInviteFields(d) {
+      return str(d.movie, 1, 120)
+        && str(d.cinema, 1, 120)
+        && d.when is string && d.when.size() <= 40
+        && d.kind in ['tickets', 'popcorn', 'looking', 'spontaneous']
+        && str(d.authorName, 1, 80)
+        && okPhoto(d.get('authorPhoto', ''))
+        && optStr(d, 'city', 40)
+        && optStr(d, 'message', 300)
+        && (!('movieId' in d) || d.movieId == null || d.movieId is int)
+        && (!('moviePoster' in d) || d.moviePoster == ''
+            || (str(d.moviePoster, 1, 300) && d.moviePoster.matches('https://image[.]tmdb[.]org/t/p/.*')));
+    }
+
+    match /movieDates/{inviteId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['ownerUid', 'authorName', 'authorPhoto', 'city',
+             'kind', 'movie', 'movieId', 'moviePoster', 'cinema', 'when', 'message',
+             'interestCount', 'status', 'createdAt'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && validInviteFields(request.resource.data)
+        && request.resource.data.status == 'open'
+        && request.resource.data.interestCount == 0
+        && request.resource.data.createdAt == request.time;
+
+      // Sahibi: yalnızca durum ve ilgi sayacı (uygulamanın güncellediği alanlar).
+      function ownerUpdate() {
+        return resource.data.ownerUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['status', 'interestCount'])
+          && request.resource.data.status in ['open', 'closed', 'cancelled']
+          && request.resource.data.get('interestCount', 0) is int
+          && request.resource.data.get('interestCount', 0) >= 0;
+      }
+
+      // İlgilenen kişi: aynı toplu yazmada kendi ilgi kaydını açıp/kapatırken
+      // sayacı yalnızca +1 / -1 değiştirebilir.
+      function interestPath() {
+        return /databases/$(database)/documents/movieDates/$(inviteId)/interests/$(request.auth.uid);
+      }
+      function interestBefore() {
+        return exists(interestPath()) ? get(interestPath()).data.status : 'none';
+      }
+      function interestAfter() {
+        return existsAfter(interestPath()) ? getAfter(interestPath()).data.status : 'none';
+      }
+      function counterUpdate() {
+        let before = resource.data.get('interestCount', 0);
+        let after = request.resource.data.get('interestCount', 0);
+        return resource.data.ownerUid != request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['interestCount'])
+          && after is int
+          && ( (after == before + 1 && interestBefore() != 'pending' && interestAfter() == 'pending')
+            || (after == before - 1 && after >= 0 && interestBefore() == 'pending'
+                && interestAfter() in ['withdrawn', 'none']) );
+      }
+
+      allow update: if signedIn() && (ownerUpdate() || counterUpdate());
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+
+      // ───────── interests (Faz 2a — SIKILAŞTIRILDI) ─────────
+      match /interests/{userId} {
+
+        function invite() { return inviteDoc(inviteId).data; }
+        function isInviteOwner() { return signedIn() && invite().ownerUid == request.auth.uid; }
+        function inviteOpen() { return invite().status == 'open'; }
+
+        function changedOnly(keys) {
+          return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+        }
+
+        // index.html:1696 ile birebir aynı alan seti.
+        function validNewInterest(d) {
+          return d.keys().hasOnly(['userUid', 'displayName', 'photoURL', 'status', 'createdAt', 'updatedAt'])
+            && d.keys().hasAll(['userUid', 'displayName', 'status', 'createdAt', 'updatedAt'])
+            && d.userUid == userId
+            && str(d.displayName, 1, 80)
+            && okPhoto(d.get('photoURL', ''))
+            && d.status == 'pending'
+            && d.createdAt == request.time
+            && d.updatedAt == request.time;
+        }
+
+        // Kendi kaydı (index.html:1670, 1690) veya ilan sahibi (index.html:1717).
+        allow get: if isUser(userId) || isInviteOwner();
+        allow list: if isInviteOwner();
+
+        // İlk ilgi (index.html:1696).
+        allow create: if isUser(userId)
+          && !isInviteOwner()
+          && inviteOpen()
+          && validNewInterest(request.resource.data);
+
+        allow update: if
+          // (1) Kullanıcı: pending → withdrawn (index.html:1692)
+          ( isUser(userId)
+            && resource.data.status == 'pending'
+            && request.resource.data.status == 'withdrawn'
+            && changedOnly(['status', 'updatedAt'])
+            && request.resource.data.updatedAt == request.time )
+          ||
+          // (2) Kullanıcı: withdrawn → pending, setDoc ile tam yeniden yazma (index.html:1696)
+          ( isUser(userId)
+            && resource.data.status == 'withdrawn'
+            && inviteOpen()
+            && validNewInterest(request.resource.data) )
+          ||
+          // (3) İlan sahibi: yalnızca pending → accepted (index.html:1744)
+          ( isInviteOwner()
+            && resource.data.status == 'pending'
+            && request.resource.data.status == 'accepted'
+            && changedOnly(['status', 'updatedAt'])
+            && request.resource.data.updatedAt == request.time );
+
+        // Kullanıcı kendi kaydını silebilir; eşleşmeye dönüşmüş (accepted) kayıt silinemez.
+        allow delete: if isUser(userId) && resource.data.status != 'accepted';
+      }
+    }
+
+    // ───────── matches (Faz 2a — SIKILAŞTIRILDI) ─────────
+    // index.html:1746 ile birebir aynı alan seti.
+    function validMatch(matchId, d) {
+      let inv = inviteDoc(d.inviteId).data;
+      let other = d.participantUids[1];
+      let interest = getAfter(/databases/$(database)/documents/movieDates/$(d.inviteId)/interests/$(other)).data;
+      return d.keys().hasOnly(['inviteId', 'hostUid', 'participantUids', 'participantNames',
+                               'movie', 'cinema', 'when', 'status', 'createdAt'])
+        && d.keys().hasAll(['inviteId', 'hostUid', 'participantUids', 'participantNames', 'status', 'createdAt'])
+        && d.hostUid == request.auth.uid
+        && inv.ownerUid == request.auth.uid
+        && d.participantUids.size() == 2
+        && d.participantUids[0] == request.auth.uid
+        && other is string
+        && other != request.auth.uid
+        && matchId == d.inviteId + '_' + other
+        && interest.status == 'accepted'
+        && interest.userUid == other
+        && d.participantNames is list
+        && d.participantNames.size() == 2
+        && str(d.participantNames[0], 1, 200)
+        && d.participantNames[1] == interest.displayName
+        && d.get('movie', null) == inv.get('movie', null)
+        && d.get('cinema', null) == inv.get('cinema', null)
+        && d.get('when', null) == inv.get('when', null)
+        && d.status == 'matched'
+        && d.createdAt == request.time;
+    }
+
+    match /matches/{matchId} {
+      // index.html:1780 (array-contains sorgusu bu kuralla uyumlu).
+      allow read: if signedIn()
+        && request.auth.uid in resource.data.participantUids;
+
+      allow create: if signedIn()
+        && request.resource.data.inviteId is string
+        && request.resource.data.participantUids is list
+        && validMatch(matchId, request.resource.data);
+
+      allow update, delete: if false;
+    }
+  }
+}
