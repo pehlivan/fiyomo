@@ -223,6 +223,17 @@
   </div>
 </div>
 
+<!-- Bildirim izni önerisi -->
+<div class="ios-install notify-prompt" id="notifyPrompt" hidden role="dialog" aria-labelledby="notifyPromptTitle">
+  <button class="ios-install-close" id="notifyPromptClose" type="button" aria-label="Kapat">×</button>
+  <span class="notify-bell" aria-hidden="true">🔔</span>
+  <div>
+    <strong id="notifyPromptTitle">Haber verelim mi?</strong>
+    <p>Biri planına ilgi gösterince, eşleşince veya mesaj gelince bildirim gönderelim.</p>
+    <button class="notify-prompt-btn" id="notifyPromptYes" type="button">Bildirimleri aç</button>
+  </div>
+</div>
+
 <!-- iPhone: ana ekrana ekleme ipucu -->
 <div class="ios-install" id="iosInstall" hidden role="dialog" aria-labelledby="iosInstallTitle">
   <button class="ios-install-close" id="iosInstallClose" type="button" aria-label="Kapat">×</button>
@@ -326,6 +337,13 @@
         </div>
       </div>
       <p class="profile-help">Türleri ve dilleri virgülle ayır. Favori filmlerin profilinde afişleriyle görünür ve ortak zevkleri bulmamıza yardım eder. Kesin konumun burada istenmez.</p>
+      <div class="notify-row">
+        <div>
+          <strong>🔔 Bildirimler</strong>
+          <small id="notifyStatus">Yeni ilgi, eşleşme ve mesajlarda haber verelim.</small>
+        </div>
+        <button class="profile-secondary" id="notifyToggle" type="button">Aç</button>
+      </div>
       <button class="submit" id="saveProfile" type="submit">Profili kaydet</button>
     </form>
     <p class="auth-message" id="profileMessage" role="status" aria-live="polite"></p>

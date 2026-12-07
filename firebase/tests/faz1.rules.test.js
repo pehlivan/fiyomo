@@ -120,6 +120,28 @@ describe('favori filmler', () => {
   });
 });
 
+describe('bildirim anahtarları (fcmTokens)', () => {
+  const TOKEN = 'fcm_token_example_1234567890:APA91b-abc_def';
+  const tok = (extra = {}) => ({ token: TOKEN, platform: 'android', createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...extra });
+  const ref = (fs, uid = ALICE, id = TOKEN) => doc(fs, 'users', uid, 'fcmTokens', id);
+  test('sahibi kendi anahtarını kaydeder, okur ve siler', async () => {
+    await assertSucceeds(setDoc(ref(db(ALICE)), tok()));
+    await assertSucceeds(getDoc(ref(db(ALICE))));
+    await assertSucceeds(deleteDoc(ref(db(ALICE))));
+  });
+  test('başkasının anahtarı okunamaz ve yazılamaz', async () => {
+    await seed(fs => setDoc(doc(fs, 'users', ALICE, 'fcmTokens', TOKEN), { token: TOKEN }));
+    await assertFails(getDoc(ref(db(EVE))));
+    await assertFails(setDoc(ref(db(EVE)), tok()));
+  });
+  test('belge kimliği anahtarla aynı olmalı', async () => {
+    await assertFails(setDoc(ref(db(ALICE), ALICE, 'baska_bir_kimlik_1234567890'), tok()));
+  });
+  test('ek alan reddedilir', async () => {
+    await assertFails(setDoc(ref(db(ALICE)), tok({ uid: EVE })));
+  });
+});
+
 describe('reports', () => {
   const report = (extra = {}) => ({ reporterUid: ALICE, reportedUid: HOST, matchId: MATCH,
     reason: 'harassment', details: 'Rahatsız edici mesajlar', createdAt: serverTimestamp(), ...extra });
