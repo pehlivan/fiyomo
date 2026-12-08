@@ -1535,7 +1535,92 @@ function refreshChatState() {
   }
   chatBlockBtn.textContent = byMe ? 'Engeli kaldır' : 'Engelle';
   chatBlockBtn.disabled = blocked && !byMe;
+  renderMeet();
 }
+
+// ── Faz 3: buluşma günü check-in ──
+// Plan günü (İstanbul 00:00) ile ertesi gün 06:00 arasında sohbette "Sinemaya geldim" kartı çıkar.
+// İki taraf da gelince eşleşmeye metAt yazılır ("Buluştunuz"). Kurallar aynı zaman aralığını denetler.
+const chatMeet = document.getElementById('chatMeet');
+function meetWindow(when) {
+  const p = /^(\d{4})-(\d{2})-(\d{2})T/.exec(when || '');
+  if (!p) return null;
+  const start = Date.UTC(+p[1], +p[2] - 1, +p[3]) - 3 * 3600000;
+  return { start, end: start + 30 * 3600000 };
+}
+function renderMeet() {
+  if (!chatMeet) return;
+  const m = activeMatch();
+  const user = auth.currentUser;
+  chatMeet.replaceChildren();
+  chatMeet.className = 'meet-card';
+  if (!m || !user || m.status !== 'matched') { chatMeet.hidden = true; return; }
+  const other = otherOf(m, user.uid);
+  const meIn = !!m.checkins?.[user.uid];
+  const otherIn = !!m.checkins?.[other.uid];
+  const win = meetWindow(m.when);
+  const open = !!win && Date.now() >= win.start && Date.now() < win.end;
+  const met = meIn && otherIn;
+  if (!met && !open) { chatMeet.hidden = true; return; }
+  chatMeet.hidden = false;
+  if (met) chatMeet.classList.add('met');
+
+  const myName = currentProfile?.displayName || user.displayName || 'Sen';
+  const face = (name, photo, done) => {
+    const wrap = document.createElement('span');
+    wrap.className = 'meet-face' + (done ? ' done' : '');
+    wrap.append(avatarEl(name, photo, 'avatar meet-avatar'));
+    if (done) wrap.append(icon('check', 'meet-check'));
+    return wrap;
+  };
+  const faces = document.createElement('div');
+  faces.className = 'meet-faces';
+  faces.append(face(myName, currentProfile?.photoURL || user.photoURL, meIn), face(other.name, '', otherIn));
+
+  const time = (m.when || '').slice(11, 16);
+  const place = [time, m.cinema].filter(Boolean).join(' · ');
+  let title, sub, action = '';
+  if (met) { title = 'Buluştunuz!'; sub = 'İkiniz de sinemaya geldiniz. İyi seyirler!'; }
+  else if (meIn) { title = 'Geldiğini bildirdin'; sub = `${other.name} gelince burada göreceksin.`; }
+  else if (otherIn) { title = `${other.name} sinemaya geldi`; sub = 'Sen de vardığında bildir.'; action = 'Ben de geldim'; }
+  else { title = 'Bugün buluşma günü'; sub = place || `Varınca ${other.name} haberdar olsun.`; action = 'Sinemaya geldim'; }
+
+  const text = document.createElement('div');
+  text.className = 'meet-text';
+  text.append(Object.assign(document.createElement('strong'), { textContent: title }),
+    Object.assign(document.createElement('small'), { textContent: sub }));
+  chatMeet.append(faces, text);
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'meet-btn';
+    b.append(icon('pin'), document.createTextNode(action));
+    b.onclick = () => checkIn(b);
+    chatMeet.append(b);
+  }
+}
+async function checkIn(button) {
+  const user = auth.currentUser;
+  const m = activeMatch();
+  if (!user || !m) return;
+  const other = otherOf(m, user.uid);
+  const ref = doc(db, 'matches', m.id);
+  const write = met => updateDoc(ref, { [`checkins.${user.uid}`]: serverTimestamp(), ...(met ? { metAt: serverTimestamp() } : {}) });
+  button.disabled = true;
+  try {
+    const otherIn = !!m.checkins?.[other.uid];
+    // Karşı taraf aynı anda geldiyse ilk deneme reddedilir; diğer biçimle bir kez daha dene.
+    try { await write(otherIn); } catch { await write(!otherIn); }
+    notifyEvent('checkin', { matchId: m.id });
+    showToast(otherIn ? 'Buluştunuz! İyi seyirler 🍿' : `${other.name} geldiğini görecek.`);
+  } catch (error) {
+    console.error('Check-in failed:', error);
+    showToast('Check-in yapılamadı. Lütfen tekrar dene.');
+    button.disabled = false;
+  }
+}
+// Gün değişince (sohbet açıkken) kartı güncel tut.
+setInterval(() => { if (activeChatId) renderMeet(); }, 60000);
 
 function closeChat() {
   if (stopChatListener) { stopChatListener(); stopChatListener = null; }

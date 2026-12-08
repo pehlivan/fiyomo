@@ -60,10 +60,10 @@ describe('Firestore sayımları', () => {
     await db.doc('movieDates/p2').set({ ownerUid: 'b', when: '2026-12-01T21:00', createdAt: at(NOW - 5 * DAY) });
     await db.doc('movieDates/p1/interests/b').set({ status: 'pending' });
     await db.doc('movieDates/p2/interests/a').set({ status: 'accepted' });
-    await db.doc('matches/p2_a').set({ createdAt: at(NOW - 4 * DAY), lastMessageAt: at(NOW - 2 * DAY) });
+    await db.doc('matches/p2_a').set({ when: '2026-12-01T21:00', createdAt: at(NOW - 4 * DAY), lastMessageAt: at(NOW - 2 * DAY), metAt: at(NOW - 7 * DAY) });
     await db.doc('matches/p2_a/messages/m1').set({ text: 'x', createdAt: at(NOW - 2 * DAY) });
     await db.doc('matches/p2_a/messages/m2').set({ text: 'y', createdAt: at(NOW - 2 * DAY) });
-    await db.doc('matches/p1_b').set({ createdAt: at(NOW - 1000) });
+    await db.doc('matches/p1_b').set({ when: '2026-12-09T21:00', createdAt: at(NOW - 1000) });
     await db.doc('reviews/1_a').set({ createdAt: at(NOW - 1000) });
     await db.doc('reviews/1_a/likes/b').set({ uid: 'b' });
     await db.doc('reports/r1').set({ createdAt: at(NOW) });
@@ -75,8 +75,10 @@ describe('Firestore sayımları', () => {
     const s = await buildStats({ db, auth: null, Timestamp, now: NOW });
     assert.deepEqual(s.totals, {
       users: 2, profiles: 2, plans: 2, upcomingPlans: 1, interests: 2, matches: 2, chattedMatches: 1,
-      messages: 2, reviews: 1, likes: 1, reports: 1, pushDevices: 1, referrals: 1
+      messages: 2, reviews: 1, likes: 1, reports: 1, pushDevices: 1, referrals: 1,
+      metMatches: 1, pastMatches: 1
     });
+    assert.equal(s.ratios.metShare, 1);
     assert.equal(s.ratios.referralShare, 0.5);
     assert.equal(s.series.referrals[27], 1);
     assert.equal(s.ratios.interestsPerPlan, 1);

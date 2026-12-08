@@ -22,7 +22,7 @@ h2{font-size:18px;letter-spacing:-.4px;margin:0 0 12px;color:var(--midnight)}
 .lead{margin:0 0 16px;font-size:13px;color:var(--muted)}
 .hero-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-.kpis.ratios{grid-template-columns:repeat(5,1fr)}
+.kpis.ratios{grid-template-columns:repeat(3,1fr)}
 .kpi{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 18px;display:flex;flex-direction:column;gap:3px;box-shadow:0 8px 24px #31223a0a}
 .kpi.hero{background:var(--midnight);border-color:transparent;color:#fff;padding:20px}
 .kpi-label{font-size:12px;font-weight:600;color:var(--muted)}

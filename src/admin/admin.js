@@ -96,6 +96,7 @@ function render(s) {
     tile('Plan başına eşleşme', dec(R.matchesPerPlan)),
     tile('Sohbete dönen eşleşme', pct(R.chattedMatchShare), `${fmt(T.chattedMatches)} / ${fmt(T.matches)}`),
     tile('Sohbet başına mesaj', dec(R.messagesPerChat)),
+    tile('Sinemada buluşan eşleşme', pct(R.metShare), `${fmt(T.metMatches ?? 0)} / ${fmt(T.pastMatches ?? 0)} tarihi geçmiş eşleşme`),
     tile('Davetle gelen üye payı', pct(R.referralShare), `${fmt(T.referrals ?? 0)} / ${fmt(T.users)}`)
   );
 
