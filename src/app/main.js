@@ -281,8 +281,8 @@ async function loadOrCreateProfile(user) {
   const publicProfileRef = doc(db, 'publicProfiles', user.uid);
   const [snap, publicSnap] = await Promise.all([getDoc(profileRef), getDoc(publicProfileRef)]);
   if (snap.exists() || publicSnap.exists()) {
-    // Eski üye davet bağlantısıyla geldiyse kayıt oluşturulmaz.
-    try { localStorage.removeItem(REF_KEY); } catch {}
+    // Eski üye davet veya kaynak bağlantısıyla geldiyse kayıt oluşturulmaz.
+    try { localStorage.removeItem(REF_KEY); localStorage.removeItem(SRC_KEY); } catch {}
     currentProfile = { ...(snap.exists() ? snap.data() : {}), ...(publicSnap.exists() ? publicSnap.data() : {}) };
     fillProfileForm(currentProfile, user);
     return;
@@ -323,6 +323,7 @@ async function loadOrCreateProfile(user) {
     setDoc(publicProfileRef, publicProfile, { merge: true })
   ]);
   recordReferral(user);
+  recordSource(user);
   currentProfile = { ...initialProfile, ...publicProfile };
   fillProfileForm(initialProfile, user);
   // First-time users are invited to complete their profile.
@@ -550,6 +551,7 @@ function renderSharedInvites() {
     const own = !!user && item.ownerUid === user.uid;
     const card = document.createElement('article');
     card.className = 'datecard';
+    card.dataset.id = item.id;
     card.dataset.type = item.kind === 'looking' ? 'spontaneous' : item.kind;
     const poster = document.createElement('div');
     poster.className = 'poster';
@@ -631,9 +633,19 @@ function renderSharedInvites() {
     actions.append(action);
     bottom.append(host, actions);
     details.append(meta, title, sub, inviteText, bottom);
+    if (own) {
+      const share = document.createElement('button');
+      share.type = 'button';
+      share.className = 'poster-share';
+      share.textContent = 'Paylaş';
+      share.title = 'Planını Instagram veya WhatsApp\'ta paylaş';
+      share.onclick = () => openShare(item);
+      poster.append(share);
+    }
     card.append(poster, details);
     dateCards.append(card);
   });
+  focusSharedPlan();
   document.getElementById('inviteCount').textContent = `${visible.length} açık plan`;
   if (!visible.length) {
     dateCards.append(emptyState(user ? 'Henüz açık plan yok. İlk planı sen oluştur!' : 'Topluluğun film planlarını görmek için giriş yap.'));
@@ -1565,6 +1577,7 @@ function renderMeet() {
   const user = auth.currentUser;
   chatMeet.replaceChildren();
   chatMeet.className = 'meet-card';
+  renderSurvey(m, user);
   if (!m || !user || m.status !== 'matched') { chatMeet.hidden = true; return; }
   const other = otherOf(m, user.uid);
   const meIn = !!m.checkins?.[user.uid];
@@ -1616,6 +1629,62 @@ function renderMeet() {
     chatMeet.append(b);
   }
 }
+// ── Buluşma sonrası tek soru: "FIYOMO olmasa bu akşam gelir miydin?" ──
+// İki taraf da geldikten (metAt) sonra her katılımcıya bir kez sorulur; cevap meetSurveys'e yazılır.
+// Yönetici panelinde "FIYOMO sayesinde gelen" oranı buradan çıkar.
+const chatSurvey = document.createElement('div');
+chatSurvey.className = 'survey-card';
+chatSurvey.hidden = true;
+chatMeet?.after(chatSurvey);
+const surveyState = new Map(); // surveyId → 'loading' | 'open' | 'answered' | 'thanks'
+const SURVEY_OPTS = [['yes', '🙂', 'Evet, yine gelirdim'], ['no', '🛋️', 'Hayır, evde kalırdım'], ['unsure', '🤔', 'Emin değilim']];
+function renderSurvey(m, user) {
+  chatSurvey.replaceChildren();
+  chatSurvey.hidden = true;
+  if (!m || !user || m.status !== 'matched' || !m.metAt) return;
+  const id = `${m.id}_${user.uid}`;
+  const state = surveyState.get(id);
+  if (!state) {
+    surveyState.set(id, 'loading');
+    getDoc(doc(db, 'meetSurveys', id))
+      .then(snap => surveyState.set(id, snap.exists() ? 'answered' : 'open'))
+      .catch(() => surveyState.set(id, 'answered')) // okunamazsa sorma
+      .finally(() => { if (activeMatch()?.id === m.id) renderSurvey(activeMatch(), auth.currentUser); });
+    return;
+  }
+  if (state === 'loading' || state === 'answered') return;
+  chatSurvey.hidden = false;
+  if (state === 'thanks') {
+    chatSurvey.append(Object.assign(document.createElement('p'), { className: 'survey-done', textContent: '✓ Teşekkürler! Cevabın bize çok yardımcı oluyor.' }));
+    return;
+  }
+  const eyebrow = Object.assign(document.createElement('small'), { className: 'survey-eyebrow', textContent: 'TEK BİR SORU' });
+  const q = Object.assign(document.createElement('strong'), { textContent: 'FIYOMO olmasa bu akşam sinemaya gelir miydin?' });
+  const note = Object.assign(document.createElement('span'), { className: 'survey-note', textContent: 'Cevabın yalnızca toplu sayılarda kullanılır.' });
+  const opts = document.createElement('div');
+  opts.className = 'survey-opts';
+  SURVEY_OPTS.forEach(([value, emoji, label]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.append(Object.assign(document.createElement('i'), { textContent: emoji }), document.createTextNode(label));
+    b.onclick = async () => {
+      opts.querySelectorAll('button').forEach(x => { x.disabled = true; });
+      b.classList.add('sel');
+      try {
+        await setDoc(doc(db, 'meetSurveys', id), { matchId: m.id, uid: user.uid, answer: value, createdAt: serverTimestamp() });
+        surveyState.set(id, 'thanks');
+        setTimeout(() => { if (surveyState.get(id) === 'thanks') { surveyState.set(id, 'answered'); renderSurvey(activeMatch(), auth.currentUser); } }, 4000);
+      } catch (error) {
+        console.warn('Survey failed:', error?.code || error);
+        surveyState.set(id, 'answered'); // zaten cevaplanmış olabilir; tekrar sorma
+      }
+      renderSurvey(activeMatch(), auth.currentUser);
+    };
+    opts.append(b);
+  });
+  chatSurvey.append(eyebrow, q, note, opts);
+}
+
 async function checkIn(button) {
   const user = auth.currentUser;
   const m = activeMatch();
@@ -1760,7 +1829,7 @@ async function publishSharedInvite() {
   const publishBtn = document.getElementById('publish');
   publishBtn.disabled = true;
   try {
-    await addDoc(collection(db,'movieDates'),{
+    const planData = {
       ownerUid:user.uid,
       authorName:profile.displayName || user.displayName || user.email?.split('@')[0] || 'FIYOMO Üyesi',
       authorPhoto:'photoURL' in profile ? (profile.photoURL || '') : myPhoto(user),
@@ -1775,12 +1844,15 @@ async function publishSharedInvite() {
       interestCount:0,
       status:'open',
       createdAt:serverTimestamp()
-    });
+    };
+    const planRef = await addDoc(collection(db,'movieDates'), planData);
     closeModal();
     window.fiyomoResetMovie?.();
     dateCinema.value='';
     dateWhen.value='';
     showToast('Film planın FIYOMO topluluğuyla paylaşıldı!');
+    // Yayınlanınca paylaşım kartını öner: plan ne kadar çok yerde görünürse o kadar hızlı eşleşir.
+    openShare({ ...planData, id: planRef.id }, true);
     maybeOfferNotifications();
   } catch(error) {
     console.error('Publishing movie date failed:',error);
@@ -2527,6 +2599,231 @@ async function recordReferral(user) {
     await setDoc(doc(db, 'referrals', user.uid), { inviterUid: saved.uid, createdAt: serverTimestamp() });
   } catch (error) {
     console.warn('Referral not recorded:', error?.code || error);
+  }
+}
+
+// ───────── Paylaşım kartı: "Yanımdaki koltuk boş" ─────────
+// Plan sahibi planını Instagram hikâyesi / WhatsApp için 1080×1920 görsel ve bağlantı olarak paylaşır.
+// Bağlantı planı açar, plan sahibini davet eden olarak sayar (?davet) ve kaynağı "paylasim" yapar.
+const shareModal = document.getElementById('shareModal');
+const shareImg = document.getElementById('shareImg');
+let shareCurrent = null; // { item, blob, url }
+
+function planShareUrl(item) {
+  const p = new URLSearchParams({ plan: item.id, kaynak: 'paylasim' });
+  if (REF_UID.test(item.ownerUid || '')) p.set('davet', item.ownerUid);
+  return `${location.origin}/app/?${p}`;
+}
+function loadCanvasImage(src) {
+  return new Promise(resolve => {
+    if (!src) return resolve(null);
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+// Metni genişliğe göre satırlara böler (en çok maxLines satır, fazlası "…").
+function wrapLines(ctx, text, maxWidth, maxLines) {
+  const words = String(text || '').split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = '';
+  for (const w of words) {
+    const next = line ? `${line} ${w}` : w;
+    if (ctx.measureText(next).width <= maxWidth || !line) line = next;
+    else { lines.push(line); line = w; }
+  }
+  if (line) lines.push(line);
+  if (lines.length > maxLines) {
+    lines.length = maxLines;
+    let last = lines[maxLines - 1];
+    while (last && ctx.measureText(last + '…').width > maxWidth) last = last.slice(0, -1);
+    lines[maxLines - 1] = last.trimEnd() + '…';
+  }
+  return lines;
+}
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+async function drawShareCard(item) {
+  const W = 1080, H = 1920;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  try { await Promise.all(['800 90px Poppins', '600 40px Poppins', '500 36px Poppins'].map(f => document.fonts.load(f))); } catch {}
+  const F = (w, s) => `${w} ${s}px Poppins, "Segoe UI", sans-serif`;
+
+  // Zemin
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#1A1A2E'); bg.addColorStop(.55, '#3a2350'); bg.addColorStop(1, '#5b2a4f');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  const glow = ctx.createRadialGradient(W * .85, 260, 0, W * .85, 260, 520);
+  glow.addColorStop(0, '#FF5C5C55'); glow.addColorStop(1, '#FF5C5C00');
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+
+  // Logo + marka
+  const mark = await loadCanvasImage('/assets/fiyomo-mark.svg');
+  if (mark) ctx.drawImage(mark, 90, 120, 96, 96);
+  ctx.fillStyle = '#fff'; ctx.font = F(800, 58); ctx.textBaseline = 'middle';
+  ctx.fillText('FIYOMO', mark ? 206 : 90, 170);
+
+  // Başlık
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#FFC66D'; ctx.font = F(800, 40);
+  ctx.fillText('İSTANBUL · FİLM PLANI', 90, 360);
+  ctx.fillStyle = '#fff'; ctx.font = F(800, 104);
+  ctx.fillText('Yanımdaki', 90, 480);
+  ctx.fillText('koltuk boş 🍿', 90, 600);
+
+  // Afiş kartı
+  const poster = await loadCanvasImage(typeof item.moviePoster === 'string' && item.moviePoster.startsWith('https://image.tmdb.org/')
+    ? item.moviePoster.replace(/\/w\d+\//, '/w500/') : '');
+  const px = 90, py = 690, pw = 900, ph = 760;
+  ctx.save();
+  roundRect(ctx, px, py, pw, ph, 48);
+  ctx.clip();
+  if (poster) {
+    // "cover": afişi kartı dolduracak şekilde ortala
+    const s = Math.max(pw / poster.width, ph / poster.height);
+    const dw = poster.width * s, dh = poster.height * s;
+    ctx.drawImage(poster, px + (pw - dw) / 2, py + (ph - dh) * .25, dw, dh);
+  } else {
+    const pg = ctx.createLinearGradient(px, py, px + pw, py + ph);
+    pg.addColorStop(0, '#FF5C5C'); pg.addColorStop(1, '#1A1A2E');
+    ctx.fillStyle = pg; ctx.fillRect(px, py, pw, ph);
+    ctx.font = F(800, 220); ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff40';
+    ctx.fillText('🎬', px + pw / 2, py + ph / 2 + 60); ctx.textAlign = 'left';
+  }
+  const shade = ctx.createLinearGradient(0, py + ph * .35, 0, py + ph);
+  shade.addColorStop(0, '#14121f00'); shade.addColorStop(1, '#14121ff2');
+  ctx.fillStyle = shade; ctx.fillRect(px, py, pw, ph);
+  ctx.restore();
+
+  // Film adı ve ayrıntılar (afişin altında)
+  ctx.fillStyle = '#fff'; ctx.font = F(800, 64);
+  const titleLines = wrapLines(ctx, item.movie || 'Film planı', pw - 80, 2);
+  let ty = py + ph - 60 - (titleLines.length - 1) * 74 - 120;
+  titleLines.forEach(l => { ctx.fillText(l, px + 40, ty); ty += 74; });
+  ctx.font = F(600, 38); ctx.fillStyle = '#ffffffe0';
+  ctx.fillText('📍 ' + wrapLines(ctx, item.cinema || 'Sinema belli değil', pw - 140, 1)[0], px + 40, ty + 10);
+  ctx.fillStyle = '#FFC66D';
+  ctx.fillText('🗓️ ' + whenLabel(item.when), px + 40, ty + 70);
+
+  // Davet cümlesi
+  ctx.font = F(500, 40); ctx.fillStyle = '#ffffffd9';
+  wrapLines(ctx, `“${item.message || defaultInviteMessage(item.kind)}”`, 900, 2)
+    .forEach((l, i) => ctx.fillText(l, 90, 1560 + i * 56));
+
+  // Çağrı
+  roundRect(ctx, 90, 1690, 900, 130, 65);
+  ctx.fillStyle = '#FF5C5C'; ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = F(800, 46); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('Benimle gel → fiyomo.com', W / 2, 1755);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+
+  return new Promise(resolve => c.toBlob(b => resolve(b), 'image/png'));
+}
+
+async function openShare(item, justPublished = false) {
+  if (!shareModal || !item?.id) return;
+  const url = planShareUrl(item);
+  shareCurrent = { item, blob: null, url };
+  document.getElementById('shareHeading').textContent = justPublished ? 'Planın yayında! Paylaş, daha hızlı eşleş' : 'Planını paylaş';
+  document.getElementById('shareLink').value = url;
+  shareImg.removeAttribute('src');
+  shareModal.classList.add('busy', 'show');
+  const blob = await drawShareCard(item).catch(() => null);
+  if (shareCurrent?.item !== item) return;
+  shareCurrent.blob = blob;
+  if (blob) shareImg.src = URL.createObjectURL(blob);
+  shareModal.classList.remove('busy');
+  const file = blob && new File([blob], 'fiyomo-plan.png', { type: 'image/png' });
+  document.getElementById('shareNative').hidden = !(file && navigator.canShare?.({ files: [file] }));
+}
+function shareText(item) {
+  return `Yanımdaki koltuk boş 🍿 ${item.movie} · ${item.cinema} · ${whenLabel(item.when)}. Benimle gelmek ister misin?`;
+}
+document.getElementById('shareNative')?.addEventListener('click', async () => {
+  const s = shareCurrent;
+  if (!s?.blob) return;
+  try {
+    await navigator.share({ files: [new File([s.blob], 'fiyomo-plan.png', { type: 'image/png' })], text: `${shareText(s.item)} ${s.url}` });
+  } catch (error) { if (error?.name !== 'AbortError') showToast('Paylaşılamadı. Görseli indirip paylaşabilirsin.'); }
+});
+document.getElementById('shareDownload')?.addEventListener('click', () => {
+  const s = shareCurrent;
+  if (!s?.blob) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(s.blob);
+  a.download = 'fiyomo-plan.png';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+});
+document.getElementById('shareWhatsapp')?.addEventListener('click', () => {
+  const s = shareCurrent;
+  if (!s) return;
+  window.open(`https://wa.me/?text=${encodeURIComponent(`${shareText(s.item)} ${s.url}`)}`, '_blank', 'noopener');
+});
+document.getElementById('shareCopy')?.addEventListener('click', async e => {
+  const s = shareCurrent;
+  const b = e.currentTarget;
+  if (!s) return;
+  try { await navigator.clipboard.writeText(s.url); b.textContent = 'Kopyalandı ✓'; }
+  catch { document.getElementById('shareLink').select(); }
+  setTimeout(() => { b.textContent = 'Bağlantıyı kopyala'; }, 1800);
+});
+// Yerel önizleme için (yalnızca tarayıcıda görsel çizer, hiçbir şey yazmaz): window.__fiyomoSharePreview(plan)
+window.__fiyomoSharePreview = item => openShare(item);
+document.getElementById('closeShare')?.addEventListener('click', () => shareModal.classList.remove('show'));
+shareModal?.addEventListener('click', e => { if (e.target === shareModal) shareModal.classList.remove('show'); });
+
+// Paylaşılan bağlantıyla gelen (?plan=<id>): akış yüklenince o planın kartına git ve vurgula.
+let pendingPlanId = (() => {
+  const id = new URLSearchParams(location.search).get('plan');
+  return id && /^[A-Za-z0-9]{10,40}$/.test(id) ? id : null;
+})();
+function focusSharedPlan() {
+  if (!pendingPlanId) return;
+  const card = [...dateCards.querySelectorAll('.datecard')].find(c => c.dataset.id === pendingPlanId);
+  if (!card) return;
+  pendingPlanId = null;
+  card.classList.add('shared-focus');
+  setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300);
+  setTimeout(() => card.classList.remove('shared-focus'), 6000);
+}
+
+// ───────── Kaynak bağlantısı (?kaynak=afis-kanyon, ?kaynak=instagram) ─────────
+// Afiş QR'ları ve paylaşımlar için: yeni üyenin hangi bağlantıdan geldiği 30 gün saklanır,
+// ilk profil oluşunca signupSources/<uid> kaydı bir kez yazılır. Yönetici panelinde kaynağa göre sayılır.
+const SRC_KEY = 'fiyomoSrc';
+const SRC_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+function normalizeSource(raw) {
+  const s = String(raw || '').trim().toLocaleLowerCase('tr-TR')
+    .replace(/[çğıöşü]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' })[c])
+    .replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+  return SRC_RE.test(s) ? s : '';
+}
+(() => {
+  const src = normalizeSource(new URLSearchParams(location.search).get('kaynak'));
+  if (src) { try { localStorage.setItem(SRC_KEY, JSON.stringify({ source: src, at: Date.now() })); } catch {} }
+})();
+async function recordSource(user) {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(SRC_KEY) || 'null'); } catch {}
+  try { localStorage.removeItem(SRC_KEY); } catch {}
+  const source = normalizeSource(saved?.source);
+  if (!source || Date.now() - (saved.at || 0) > REF_TTL) return;
+  try {
+    await setDoc(doc(db, 'signupSources', user.uid), { source, createdAt: serverTimestamp() });
+  } catch (error) {
+    console.warn('Source not recorded:', error?.code || error);
   }
 }
 
