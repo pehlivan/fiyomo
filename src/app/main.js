@@ -550,7 +550,7 @@ function renderSharedInvites() {
   visible.forEach(item => {
     const own = !!user && item.ownerUid === user.uid;
     const card = document.createElement('article');
-    card.className = 'datecard';
+    card.className = 'datecard' + (item.id === highlightPlanId ? ' shared-focus' : '');
     card.dataset.id = item.id;
     card.dataset.type = item.kind === 'looking' ? 'spontaneous' : item.kind;
     const poster = document.createElement('div');
@@ -2800,6 +2800,7 @@ let pendingPlanId = (() => {
   try { const saved = sessionStorage.getItem(PLAN_KEY); return saved && PLAN_ID_RE.test(saved) ? saved : null; } catch { return null; }
 })();
 let sharedPlanPrompted = false;
+let highlightPlanId = null; // vurgulanan paylaşılan plan (yeniden çizimlerde korunur)
 function clearSharedPlan() {
   pendingPlanId = null;
   try { sessionStorage.removeItem(PLAN_KEY); } catch {}
@@ -2824,10 +2825,22 @@ function focusSharedPlan() {
     showToast('Bu plan artık açık değil. Diğer planlara göz at 🍿');
     return;
   }
+  const id = pendingPlanId;
   clearSharedPlan();
+  // Liste hemen ardından yeniden çizilebilir (ilgi durumları, sayaç düzeltmesi); kart öğesi değişir.
+  // Bu yüzden vurgu kimlikle tutulur (renderSharedInvites uygular) ve kaydırma anlık karta yapılır.
+  highlightPlanId = id;
   card.classList.add('shared-focus');
-  setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300);
-  setTimeout(() => card.classList.remove('shared-focus'), 6000);
+  const liveCard = () => [...dateCards.querySelectorAll('.datecard')].find(c => c.dataset.id === id);
+  const scrollToCard = () => {
+    const c = liveCard();
+    if (!c) return;
+    const r = c.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > innerHeight) c.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+  setTimeout(scrollToCard, 400);
+  setTimeout(scrollToCard, 1500);
+  setTimeout(() => { highlightPlanId = null; liveCard()?.classList.remove('shared-focus'); }, 7000);
 }
 
 // ───────── Kaynak bağlantısı (?kaynak=afis-kanyon, ?kaynak=instagram) ─────────
