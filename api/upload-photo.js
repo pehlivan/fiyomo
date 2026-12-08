@@ -53,7 +53,8 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST' && req.method !== 'DELETE') return res.status(405).json({ error: 'method' });
   const admin = getAdmin();
-  if (!admin || !process.env.BLOB_READ_WRITE_TOKEN) return res.status(503).json({ error: 'not_configured' });
+  // Blob kimliği: yeni bağlantılarda BLOB_STORE_ID + Vercel OIDC (anahtarsız), eskilerde BLOB_READ_WRITE_TOKEN.
+  if (!admin || !(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN)) return res.status(503).json({ error: 'not_configured' });
 
   const bearer = /^Bearer (.+)$/.exec(req.headers.authorization || '');
   if (!bearer) return res.status(401).json({ error: 'auth' });
