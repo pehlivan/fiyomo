@@ -19,7 +19,7 @@ const GOOGLE_PHOTO = 'https://lh3.googleusercontent.com/a/ACg8ocExample=s96-c';
 const POSTER = 'https://image.tmdb.org/t/p/w342/abc.jpg';
 
 let env;
-const db = uid => env.authenticatedContext(uid, { email: `${uid}@example.com` }).firestore();
+const db = uid => env.authenticatedContext(uid, { email: `${uid}@example.com`, email_verified: true }).firestore();
 const seed = fn => env.withSecurityRulesDisabled(async ctx => fn(ctx.firestore()));
 
 // main.js publishSharedInvite ile aynı alanlar

@@ -4,7 +4,7 @@ import { getFirestore, doc, getDoc, setDoc, serverTimestamp, collection, addDoc,
 import {
   getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
   createUserWithEmailAndPassword, signInWithEmailAndPassword,
-  updateProfile, onAuthStateChanged, signOut
+  updateProfile, onAuthStateChanged, signOut, sendEmailVerification, reload
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import { getMessaging, getToken, deleteToken, isSupported as messagingSupported } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-messaging.js';
 
@@ -20,6 +20,7 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+auth.languageCode = 'tr'; // doğrulama ve şifre e-postaları Türkçe
 const db = getFirestore(app);
 const googleProvider = new GoogleAuthProvider();
 const authModal = document.getElementById('authModal');
@@ -483,12 +484,14 @@ authForm.addEventListener('submit', async event => {
       const credential = await createUserWithEmailAndPassword(auth, authEmail.value.trim(), authPassword.value);
       const displayName = authName.value.trim();
       if (displayName) await updateProfile(credential.user, { displayName });
+      await sendVerification(credential.user);
     } else {
       await signInWithEmailAndPassword(auth, authEmail.value.trim(), authPassword.value);
     }
     closeAuth();
     authForm.reset();
-    window.showFiyomoToast?.(authMode === 'signup' ? 'FIYOMO hesabın oluşturuldu.' : 'Tekrar hoş geldin!');
+    if (needsVerify()) openVerify();
+    else window.showFiyomoToast?.('Tekrar hoş geldin!');
   } catch (error) { setMessage(friendlyError(error), 'error'); }
   finally { authSubmit.disabled = false; }
 });
@@ -505,6 +508,135 @@ signOutButton.addEventListener('click', async () => {
     window.showFiyomoToast?.('Çıkış yaptın.');
   } catch (error) { setMessage(friendlyError(error), 'error'); }
 });
+
+// ───────── E-posta doğrulaması ─────────
+// E-postayla kaydolan kişiye doğrulama bağlantısı gider. Doğrulayana kadar planları görebilir ama
+// plan açamaz, ilgi gönderemez, mesaj/yorum yazamaz (Firestore kuralları: verified()).
+// Google ile girenler zaten doğrulanmıştır.
+const verifyModal = document.getElementById('verifyModal');
+const verifyBanner = document.getElementById('verifyBanner');
+const verifyResendBtn = document.getElementById('verifyResend');
+const VERIFY_COOLDOWN = 60000;      // "Tekrar gönder" en sık bu aralıkla
+const VERIFY_AUTO_RESEND = 600000;  // pencere açılınca son 10 dakikada gönderilmediyse otomatik gönder
+let verifyTimer = null;
+function needsVerify(user = auth.currentUser) { return !!user && !user.emailVerified; }
+const verifySentKey = () => `fiyomoVerifySent:${auth.currentUser?.uid || ''}`;
+function verifyLastSent() { try { return Number(localStorage.getItem(verifySentKey())) || 0; } catch { return 0; } }
+function verifyCooldownLeft() { return Math.max(0, verifyLastSent() + VERIFY_COOLDOWN - Date.now()); }
+function verifyMsg(text, type = '') {
+  const el = document.getElementById('verifyMessage');
+  el.textContent = text;
+  el.className = 'auth-message' + (type ? ' ' + type : '');
+}
+function paintResend() {
+  const left = verifyCooldownLeft();
+  const secs = Math.ceil(left / 1000);
+  verifyResendBtn.disabled = left > 0;
+  verifyResendBtn.textContent = left > 0 ? `Tekrar gönder (${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')})` : 'Tekrar gönder';
+  if (left <= 0 && verifyTimer) { clearInterval(verifyTimer); verifyTimer = null; }
+}
+function startResendTimer() {
+  paintResend();
+  if (!verifyTimer && verifyCooldownLeft() > 0) verifyTimer = setInterval(paintResend, 1000);
+}
+async function sendVerification(user = auth.currentUser) {
+  if (!user || user.emailVerified || verifyCooldownLeft() > 0) return false;
+  const mark = v => { try { localStorage.setItem(`fiyomoVerifySent:${user.uid}`, String(v)); } catch {} };
+  mark(Date.now());
+  try {
+    // Bağlantıya tıklayınca "Devam" ile uygulamaya döner ve doğrulama kendiliğinden fark edilir.
+    try { await sendEmailVerification(user, { url: `${location.origin}/app/?dogrulandi=1` }); }
+    catch (error) {
+      if (error?.code !== 'auth/unauthorized-continue-uri' && error?.code !== 'auth/invalid-continue-uri') throw error;
+      await sendEmailVerification(user);
+    }
+    return true;
+  } catch (error) {
+    console.warn('Verification email failed:', error?.code || error);
+    if (error?.code !== 'auth/too-many-requests') mark(0);
+    verifyMsg(error?.code === 'auth/too-many-requests'
+      ? 'Çok sık deneme yapıldı. Birkaç dakika sonra tekrar dene.'
+      : 'Doğrulama e-postası gönderilemedi. Lütfen tekrar dene.', 'error');
+    return false;
+  }
+}
+function openVerify() {
+  const user = auth.currentUser;
+  if (!needsVerify(user)) return;
+  document.getElementById('verifyEmail').textContent = user.email || 'e-posta adresine';
+  verifyMsg('');
+  verifyModal.classList.add('show');
+  if (Date.now() - verifyLastSent() > VERIFY_AUTO_RESEND) sendVerification(user).then(startResendTimer);
+  startResendTimer();
+}
+function closeVerify() {
+  verifyModal.classList.remove('show');
+  if (verifyTimer) { clearInterval(verifyTimer); verifyTimer = null; }
+}
+function updateVerifyUi() {
+  if (verifyBanner) verifyBanner.hidden = !needsVerify();
+}
+// Doğrulanmamışsa pencereyi açar ve false döner; işlem yapmadan önce çağrılır.
+function requireVerified() {
+  if (!needsVerify()) return true;
+  openVerify();
+  return false;
+}
+let verifyChecking = false;
+async function checkVerified(silent = false) {
+  const user = auth.currentUser;
+  if (!user || verifyChecking) return false;
+  verifyChecking = true;
+  try {
+    await reload(user);
+    if (!auth.currentUser?.emailVerified) {
+      if (!silent) verifyMsg('Henüz doğrulanmamış görünüyor. E-postadaki bağlantıya tıkladıktan sonra tekrar dene.', 'error');
+      return false;
+    }
+    await auth.currentUser.getIdToken(true); // Firestore kuralları yeni (doğrulanmış) belirteci görsün
+    closeVerify();
+    updateVerifyUi();
+    window.showFiyomoToast?.('E-postan doğrulandı 🎉 Artık plan açabilir ve eşleşebilirsin.');
+    return true;
+  } catch (error) {
+    console.warn('Verification check failed:', error?.code || error);
+    if (!silent) verifyMsg('Bağlantı kurulamadı. Lütfen tekrar dene.', 'error');
+    return false;
+  } finally {
+    verifyChecking = false;
+  }
+}
+document.getElementById('verifyCheck').addEventListener('click', async e => {
+  const b = e.currentTarget;
+  b.disabled = true;
+  verifyMsg('Kontrol ediliyor…');
+  await checkVerified(false);
+  b.disabled = false;
+});
+verifyResendBtn.addEventListener('click', async () => {
+  verifyMsg('Gönderiliyor…');
+  if (await sendVerification()) verifyMsg('Yeni bağlantı gönderildi. Gelen kutunu ve Spam klasörünü kontrol et.', 'success');
+  startResendTimer();
+});
+document.getElementById('verifySignOut').addEventListener('click', async e => {
+  e.preventDefault();
+  closeVerify();
+  try { await signOutUser(); } catch {}
+  setMode('signup');
+  openAuth();
+});
+document.getElementById('closeVerify').addEventListener('click', closeVerify);
+verifyModal.addEventListener('click', e => { if (e.target === verifyModal) closeVerify(); });
+document.getElementById('verifyBannerBtn')?.addEventListener('click', openVerify);
+// Kişi e-postadaki bağlantıya tıklayıp sekmeye dönünce sessizce kontrol et.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && needsVerify()) checkVerified(true);
+});
+// "Plan oluştur" penceresi açılmadan önce (form boşuna doldurulmasın).
+document.getElementById('openModal')?.addEventListener('click', e => {
+  if (needsVerify()) { e.preventDefault(); e.stopImmediatePropagation(); openVerify(); }
+}, true);
+const cameFromVerifyLink = new URLSearchParams(location.search).has('dogrulandi');
 
 
 // Ortak film planları: giriş yapmış herkes aynı Firestore akışını okur.
@@ -712,6 +844,7 @@ async function toggleInviteInterest(item, button, mode = 'toggle') {
   const user = auth.currentUser;
   if (!user) { window.dispatchEvent(new Event('fiyomoAuthRequired')); return; }
   if (item.ownerUid === user.uid) { showToast('Bu senin kendi planın.'); return; }
+  if (!requireVerified()) return;
   const interestRef = doc(db,'movieDates',item.id,'interests',user.uid);
   if (button) button.disabled = true;
   try {
@@ -1194,6 +1327,7 @@ function roundAction(iconName, label, onClick, className = '') {
 }
 
 async function acceptInterest(invite, personId, person, button) {
+  if (!requireVerified()) return;
   button.disabled = true;
   try {
     await updateDoc(doc(db,'movieDates',invite.id,'interests',personId),{status:'accepted',updatedAt:serverTimestamp()});
@@ -1691,6 +1825,7 @@ async function checkIn(button) {
   const user = auth.currentUser;
   const m = activeMatch();
   if (!user || !m) return;
+  if (!requireVerified()) return;
   const other = otherOf(m, user.uid);
   const ref = doc(db, 'matches', m.id);
   const write = met => updateDoc(ref, { [`checkins.${user.uid}`]: serverTimestamp(), ...(met ? { metAt: serverTimestamp() } : {}) });
@@ -1724,6 +1859,7 @@ chatForm.addEventListener('submit', async e => {
   const m = activeMatch();
   const text = chatInput.value.trim();
   if (!user || !m || !text || m.status !== 'matched') return;
+  if (!requireVerified()) return;
   if (text.length > 1000) { showToast('Mesaj en fazla 1000 karakter olabilir.'); return; }
   const send = chatForm.querySelector('button[type=submit]');
   send.disabled = true;
@@ -1817,6 +1953,7 @@ matchesModal.addEventListener('click',e=>{if(e.target===matchesModal)matchesModa
 
 async function publishSharedInvite() {
   if (!auth.currentUser) { window.dispatchEvent(new Event('fiyomoAuthRequired')); return; }
+  if (!requireVerified()) return;
   const movie = window.fiyomoSelectedMovie?.();
   if (!movie || !dateCinema.value || !dateWhen.value) {
     showToast('Lütfen film, sinema ve tarih alanlarını doldur.');
@@ -1887,6 +2024,8 @@ function startSharedFeed() {
 
 onAuthStateChanged(auth, async user => {
   window.fiyomoSignedIn = !!user;
+  updateVerifyUi();
+  if (user && cameFromVerifyLink && needsVerify(user)) checkVerified(true);
   if (user) {
     showSignedInUser(user);
     startSharedFeed();
@@ -2274,6 +2413,7 @@ function reviewCard(r, { compact = false } = {}) {
     }
     like.onclick = async () => {
       if (like.dataset.busy) return;
+      if (!requireVerified()) return;
       like.dataset.busy = '1';
       const liked = !!likeState.get(r.id);
       likeState.set(r.id, !liked);
@@ -2359,6 +2499,7 @@ function resetReviewModal() {
 }
 function openReview(film = null) {
   if (!auth.currentUser) { window.dispatchEvent(new Event('fiyomoAuthRequired')); return; }
+  if (!requireVerified()) return;
   resetReviewModal();
   reviewModal.classList.add('show');
   if (film && Number.isInteger(film.id)) selectReviewFilm(film);

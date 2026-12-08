@@ -15,7 +15,7 @@ const DAY = 86400000;
 const localWhen = (days = 0, hm = '21:00') => new Date(Date.now() + 3 * 3600000 + days * DAY).toISOString().slice(0, 10) + 'T' + hm;
 
 let env;
-const db = uid => env.authenticatedContext(uid, { email: `${uid}@example.com` }).firestore();
+const db = uid => env.authenticatedContext(uid, { email: `${uid}@example.com`, email_verified: true }).firestore();
 const seed = fn => env.withSecurityRulesDisabled(async ctx => fn(ctx.firestore()));
 const matchRef = fs => doc(fs, 'matches', MID);
 const seedMatch = (extra = {}) => seed(fs => setDoc(doc(fs, 'matches', MID), {

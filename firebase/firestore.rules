@@ -10,6 +10,8 @@ rules_version = '2';
 // Faz 3:  `referrals/{uid}` davet kaydı (yeni üye bir kez oluşturur, davet eden sayar);
 //         eşleşmede buluşma günü check-in'i (`checkins.{uid}`); Vercel Blob profil fotoğrafı adresleri.
 // Ölçüm: `signupSources/{uid}` (?kaynak= bağlantısı) ve `meetSurveys/{eşleşme_uid}` (buluşma sonrası soru).
+// Doğrulama: e-postası doğrulanmamış hesap plan açamaz, ilgi gönderemez, eşleşemez, mesaj ve yorum
+//         yazamaz (`verified()`). Profil, engelleme, şikâyet ve silme açık kalır. Google girişleri doğrulanmıştır.
 //
 // Test: firebase/ klasöründe `npm test` (Firebase Emulator, demo projesi; canlıya dokunmaz).
 
@@ -19,6 +21,8 @@ service cloud.firestore {
     // ───────── Ortak yardımcılar ─────────
     function signedIn() { return request.auth != null; }
     function isUser(uid) { return signedIn() && request.auth.uid == uid; }
+    // E-posta adresi doğrulanmış hesap (Google ile girişte Google bunu zaten doğrular).
+    function verified() { return signedIn() && request.auth.token.get('email_verified', false) == true; }
     function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
     function optStr(d, key, max) { return !(key in d) || str(d[key], 0, max); }
     function strList(v, maxItems) { return v is list && v.size() <= maxItems; }
@@ -111,7 +115,7 @@ service cloud.firestore {
     match /movieDates/{inviteId} {
       allow read: if signedIn();
 
-      allow create: if signedIn()
+      allow create: if verified()
         && request.resource.data.keys().hasOnly(['ownerUid', 'authorName', 'authorPhoto', 'city',
              'kind', 'movie', 'movieId', 'moviePoster', 'cinema', 'when', 'message',
              'interestCount', 'status', 'createdAt'])
@@ -153,7 +157,7 @@ service cloud.firestore {
                 && interestAfter() in ['withdrawn', 'none']) );
       }
 
-      allow update: if signedIn() && (ownerUpdate() || counterUpdate());
+      allow update: if verified() && (ownerUpdate() || counterUpdate());
       allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
 
       // ───────── interests (Faz 2a — SIKILAŞTIRILDI) ─────────
@@ -185,11 +189,12 @@ service cloud.firestore {
 
         // İlk ilgi (index.html:1696).
         allow create: if isUser(userId)
+          && verified()
           && !isInviteOwner()
           && inviteOpen()
           && validNewInterest(request.resource.data);
 
-        allow update: if
+        allow update: if verified() && (
           // (1) Kullanıcı: pending → withdrawn (index.html:1692)
           ( isUser(userId)
             && resource.data.status == 'pending'
@@ -208,7 +213,7 @@ service cloud.firestore {
             && resource.data.status == 'pending'
             && request.resource.data.status == 'accepted'
             && changedOnly(['status', 'updatedAt'])
-            && request.resource.data.updatedAt == request.time );
+            && request.resource.data.updatedAt == request.time ) );
 
         // Kullanıcı kendi kaydını silebilir; eşleşmeye dönüşmüş (accepted) kayıt silinemez.
         allow delete: if isUser(userId) && resource.data.status != 'accepted';
@@ -249,7 +254,7 @@ service cloud.firestore {
       allow read: if signedIn()
         && request.auth.uid in resource.data.participantUids;
 
-      allow create: if signedIn()
+      allow create: if verified()
         && request.resource.data.inviteId is string
         && request.resource.data.participantUids is list
         && validMatch(matchId, request.resource.data);
@@ -306,14 +311,15 @@ service cloud.firestore {
       }
       allow update: if signedIn()
         && request.auth.uid in resource.data.participantUids
-        && (metaUpdate() || blockUpdate() || unblockUpdate() || checkinUpdate());
+        // Engelleme/engel kaldırma güvenlik için doğrulamasız da açık.
+        && (blockUpdate() || unblockUpdate() || (verified() && (metaUpdate() || checkinUpdate())));
       allow delete: if false;
 
       // ───────── messages (Faz 1) ─────────
       match /messages/{messageId} {
         function parent() { return get(/databases/$(database)/documents/matches/$(matchId)).data; }
         allow read: if signedIn() && request.auth.uid in parent().participantUids;
-        allow create: if signedIn()
+        allow create: if verified()
           && request.auth.uid in parent().participantUids
           && parent().status == 'matched'
           && request.resource.data.keys().hasOnly(['senderUid', 'text', 'createdAt'])
@@ -353,7 +359,7 @@ service cloud.firestore {
     match /reviews/{reviewId} {
       allow read: if signedIn();
 
-      allow create: if signedIn()
+      allow create: if verified()
         && validReview(reviewId, request.resource.data)
         && request.resource.data.likeCount == 0
         && request.resource.data.createdAt == request.time;
@@ -375,17 +381,17 @@ service cloud.firestore {
           && ((after == before + 1 && !exists(likePath()) && existsAfter(likePath()))
            || (after == before - 1 && exists(likePath()) && !existsAfter(likePath())));
       }
-      allow update: if signedIn() && (ownerEdit() || likeCounter());
+      allow update: if verified() && (ownerEdit() || likeCounter());
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
 
       match /likes/{userId} {
         allow read: if signedIn();
-        allow create: if isUser(userId)
+        allow create: if isUser(userId) && verified()
           && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
           && request.resource.data.uid == userId
           && request.resource.data.createdAt == request.time
           && getAfter(reviewPath(reviewId)).data.likeCount == get(reviewPath(reviewId)).data.likeCount + 1;
-        allow delete: if isUser(userId)
+        allow delete: if isUser(userId) && verified()
           && getAfter(reviewPath(reviewId)).data.likeCount == get(reviewPath(reviewId)).data.likeCount - 1;
       }
     }
