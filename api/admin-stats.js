@@ -63,7 +63,7 @@ export async function buildStats({ db, auth, Timestamp, now = Date.now() }) {
   const nowIso = new Date(now + TZ_OFFSET).toISOString().slice(0, 16);
   const [
     users, profiles, plans, upcomingPlans, interests, matches, chattedMatches, messages,
-    reviews, likes, reports, pushDevices, referrals,
+    reviews, likes, reports, pushDevices, referrals, metMatches, pastMatches,
     plansDaily, matchesDaily, reviewsDaily, referralsDaily
   ] = await Promise.all([
     auth ? authStats(auth, starts, now) : null,
@@ -79,6 +79,9 @@ export async function buildStats({ db, auth, Timestamp, now = Date.now() }) {
     count(db.collection('reports')),
     count(db.collectionGroup('fcmTokens')),
     count(db.collection('referrals')),
+    // Faz 3: iki tarafın da "Sinemaya geldim" dediği eşleşmeler / tarihi geçmiş eşleşmeler
+    count(db.collection('matches').where('metAt', '>', Timestamp.fromMillis(0))),
+    count(db.collection('matches').where('when', '<', nowIso)),
     dailyCounts(db, Timestamp, 'movieDates', starts),
     dailyCounts(db, Timestamp, 'matches', starts),
     dailyCounts(db, Timestamp, 'reviews', starts),
@@ -89,7 +92,7 @@ export async function buildStats({ db, auth, Timestamp, now = Date.now() }) {
     generatedAt: new Date(now).toISOString(),
     totals: {
       users: users ? users.total : profiles, profiles, plans, upcomingPlans, interests, matches, chattedMatches,
-      messages, reviews, likes, reports, pushDevices, referrals
+      messages, reviews, likes, reports, pushDevices, referrals, metMatches, pastMatches
     },
     active: users ? { day: users.active1, week: users.active7, month: users.active30 } : null,
     ratios: {
@@ -97,7 +100,8 @@ export async function buildStats({ db, auth, Timestamp, now = Date.now() }) {
       matchesPerPlan: ratio(matches, plans),
       chattedMatchShare: ratio(chattedMatches, matches),
       messagesPerChat: ratio(messages, chattedMatches),
-      referralShare: ratio(referrals, users ? users.total : profiles)
+      referralShare: ratio(referrals, users ? users.total : profiles),
+      metShare: ratio(metMatches, pastMatches)
     },
     series: {
       days: starts.map(dayLabel),

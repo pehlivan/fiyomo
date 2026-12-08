@@ -72,6 +72,24 @@ describe('match ve message', () => {
     await db.doc('matches/m1/messages/x1').set({ senderUid: 'alice', text: 'a', createdAt: now() });
     assert.equal(await buildEvent(db, 'alice', { type: 'message', matchId: 'm1', messageId: 'x1' }), null);
   });
+  test('check-in: gelen kişiden → diğerine; ikisi de gelince "Buluştunuz"', async () => {
+    assert.equal(await buildEvent(db, 'alice', { type: 'checkin', matchId: 'm1' }), null);
+    await db.doc('matches/m1').update({ 'checkins.alice': now() });
+    const e = await buildEvent(db, 'alice', { type: 'checkin', matchId: 'm1' });
+    assert.equal(e.to, 'host');
+    assert.match(e.title, /Sinemaya geldi/);
+    assert.equal(await buildEvent(db, 'eve', { type: 'checkin', matchId: 'm1' }), null);
+    await db.doc('matches/m1').update({ 'checkins.host': now() });
+    const both = await buildEvent(db, 'host', { type: 'checkin', matchId: 'm1' });
+    assert.equal(both.to, 'alice');
+    assert.match(both.title, /Buluştunuz/);
+  });
+  test('check-in: eski kayıt veya engellenmiş eşleşme bildirilmez', async () => {
+    await db.doc('matches/m1').update({ 'checkins.alice': old() });
+    assert.equal(await buildEvent(db, 'alice', { type: 'checkin', matchId: 'm1' }), null);
+    await db.doc('matches/m1').update({ 'checkins.alice': now(), status: 'blocked', blockedBy: 'host' });
+    assert.equal(await buildEvent(db, 'alice', { type: 'checkin', matchId: 'm1' }), null);
+  });
   test('bilinmeyen tür', async () => {
     assert.equal(await buildEvent(db, 'alice', { type: 'spam' }), null);
   });

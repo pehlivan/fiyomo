@@ -7,7 +7,8 @@ rules_version = '2';
 //         (interestCount) ilgilenen kişinin yalnızca ±1 değiştirebilmesi.
 // Faz 1:  `matches/{matchId}/messages` (yalnızca iki katılımcı), eşleşmede son mesaj özeti,
 //         engelleme/engel kaldırma ve yalnızca oluşturulabilen `reports`.
-// Faz 3:  `referrals/{uid}` davet kaydı (yeni üye bir kez oluşturur, davet eden sayar).
+// Faz 3:  `referrals/{uid}` davet kaydı (yeni üye bir kez oluşturur, davet eden sayar);
+//         eşleşmede buluşma günü check-in'i (`checkins.{uid}`).
 //
 // Test: firebase/ klasöründe `npm test` (Firebase Emulator, demo projesi; canlıya dokunmaz).
 
@@ -273,9 +274,36 @@ service cloud.firestore {
           && request.resource.data.status == 'matched'
           && !('blockedBy' in request.resource.data);
       }
+      // Faz 3: buluşma günü check-in'i. Katılımcı yalnızca kendi anahtarını bir kez, sunucu
+      // zamanıyla yazar; yalnızca plan gününde (İstanbul 00:00) başlayıp ertesi gün 06:00'ya kadar.
+      // "when" İstanbul yerel saatiyle "YYYY-MM-DDTHH:MM" biçimindedir.
+      function meetWindowOk(w) {
+        let dayStart = timestamp.date(int(w[0:4]), int(w[5:7]), int(w[8:10])) - duration.value(3, 'h');
+        return request.time >= dayStart && request.time < dayStart + duration.value(30, 'h');
+      }
+      // İkinci gelen kişi aynı yazımda metAt (buluştular) alanını da sunucu zamanıyla yazar.
+      function checkinUpdate() {
+        let before = resource.data.get('checkins', {});
+        let after = request.resource.data.checkins;
+        let w = resource.data.get('when', '');
+        let p = resource.data.participantUids;
+        let other = p[0] == request.auth.uid ? p[1] : p[0];
+        return resource.data.status == 'matched'
+          && (other in before
+              ? (changed().hasOnly(['checkins', 'metAt']) && changed().hasAll(['checkins', 'metAt'])
+                 && request.resource.data.metAt == request.time)
+              : changed().hasOnly(['checkins']))
+          && after is map
+          && !(request.auth.uid in before)
+          && after.diff(before).affectedKeys().hasOnly([request.auth.uid])
+          && after[request.auth.uid] == request.time
+          && w is string
+          && w.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}T.*')
+          && meetWindowOk(w);
+      }
       allow update: if signedIn()
         && request.auth.uid in resource.data.participantUids
-        && (metaUpdate() || blockUpdate() || unblockUpdate());
+        && (metaUpdate() || blockUpdate() || unblockUpdate() || checkinUpdate());
       allow delete: if false;
 
       // ───────── messages (Faz 1) ─────────

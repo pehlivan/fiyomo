@@ -78,6 +78,29 @@ export async function buildEvent(db, uid, body) {
       tag: `chat-${matchId}`
     };
   }
+  if (type === 'checkin') {
+    // Faz 3: buluşma günü "Sinemaya geldim".
+    const { matchId } = body;
+    if (!ID.test(matchId || '')) return null;
+    const snap = await db.doc(`matches/${matchId}`).get();
+    if (!snap.exists) return null;
+    const m = snap.data();
+    const me = (m.participantUids || []).indexOf(uid);
+    const idx = (m.participantUids || []).findIndex(u => u !== uid);
+    if (me < 0 || idx < 0 || m.status !== 'matched' || !fresh(m.checkins?.[uid])) return null;
+    const both = !!m.checkins?.[m.participantUids[idx]];
+    const name = clip(m.participantNames?.[me], 40) || 'Eşleştiğin kişi';
+    return {
+      to: m.participantUids[idx],
+      dedupe: `checkin_${matchId}_${uid}`,
+      title: both ? '🎬 Buluştunuz!' : '📍 Sinemaya geldi',
+      body: both
+        ? `${name} da geldi. İyi seyirler!`
+        : `${name}, "${clip(m.movie, 60)}" için ${clip(m.cinema, 50) || 'sinemaya'} geldi.`,
+      url: '/app/?action=chat&id=' + matchId,
+      tag: `checkin-${matchId}`
+    };
+  }
   return null;
 }
 

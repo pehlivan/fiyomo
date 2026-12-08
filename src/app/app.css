@@ -951,3 +951,27 @@
 .celebrate-modal,.matches-modal{max-height:calc(100vh - 36px);overflow-y:auto}
 .matches-modal .conn-list{max-height:none;overflow:visible}
 .celebrate-modal{user-select:none;-webkit-user-select:none}
+
+/* Faz 3: buluşma günü check-in kartı (sohbet) */
+.meet-card{display:flex;align-items:center;gap:12px;margin:0 0 10px;padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,#1A1A2E,#2c2140);color:#fff;box-shadow:0 10px 24px #1a1a2e2e}
+.meet-card[hidden]{display:none}
+.meet-faces{display:flex;flex-shrink:0}
+.meet-face{position:relative;display:block}
+.meet-face + .meet-face{margin-left:-10px}
+.meet-avatar{width:38px;height:38px;font-size:13px;border:2px solid #1A1A2E;opacity:.55}
+.meet-face.done .meet-avatar{opacity:1;border-color:#3ED598}
+.meet-check{position:absolute;z-index:2;right:-3px;bottom:-3px;width:17px;height:17px;border-radius:50%;background:#3ED598;display:grid;place-items:center;border:2px solid #1A1A2E}
+.meet-check svg{width:10px;height:10px;fill:none;stroke:#0d2b1f;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.meet-text{flex:1;min-width:0}
+.meet-text strong{display:block;font-size:13px;line-height:1.25}
+.meet-text small{display:block;font-size:10.5px;line-height:1.4;color:#ffffffb3;margin-top:2px}
+.meet-btn{flex-shrink:0;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;background:#FF5C5C;color:#fff;font:700 12px 'Poppins',sans-serif;padding:9px 14px;cursor:pointer;box-shadow:0 6px 16px #ff5c5c4d}
+.meet-btn:hover{background:#ff4747}
+.meet-btn:disabled{opacity:.6;cursor:default}
+.meet-btn .ico{display:inline-flex}
+.meet-btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.meet-card.met{background:linear-gradient(135deg,#FFC66D,#FF8A5C);color:#1A1A2E}
+.meet-card.met small{color:#1a1a2ebf}
+.meet-card.met .meet-avatar{border-color:#fff}
+.meet-card.met .meet-check{border-color:#fff}
+@media(max-width:420px){.meet-card{flex-wrap:wrap}.meet-btn{width:100%;justify-content:center}}
