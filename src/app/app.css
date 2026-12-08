@@ -975,3 +975,18 @@
 .meet-card.met .meet-avatar{border-color:#fff}
 .meet-card.met .meet-check{border-color:#fff}
 @media(max-width:420px){.meet-card{flex-wrap:wrap}.meet-btn{width:100%;justify-content:center}}
+/* Faz 3: profil fotoğrafı yükleme */
+.profile-photo-wrap{position:relative;display:block;flex-shrink:0;cursor:pointer;border-radius:50%}
+.profile-photo-wrap .profile-photo{width:72px;height:72px;transition:filter .2s}
+.profile-photo-wrap:hover .profile-photo{filter:brightness(.88)}
+.profile-photo-wrap.busy .profile-photo{filter:brightness(.6)}
+.profile-photo-wrap.busy::after{content:'';position:absolute;inset:22px;border-radius:50%;border:3px solid #ffffff66;border-top-color:#fff;animation:photoSpin .8s linear infinite}
+@keyframes photoSpin{to{transform:rotate(360deg)}}
+.photo-edit{position:absolute;right:-2px;bottom:-2px;width:26px;height:26px;border-radius:50%;background:#FF5C5C;border:2px solid #FFF6EE;display:grid;place-items:center;box-shadow:0 4px 10px #ff5c5c55}
+.photo-edit svg{width:14px;height:14px;fill:none;stroke:#fff;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.photo-actions{display:flex;gap:6px;margin-top:6px}
+.photo-btn{display:inline-flex;align-items:center;border:0;border-radius:999px;background:#1A1A2E;color:#fff;font:700 11px 'Poppins',sans-serif;padding:6px 12px;cursor:pointer}
+.photo-btn:hover{background:#2c2140}
+.photo-btn.ghost{background:transparent;color:#7d7180;border:1px solid #e7dbd2}
+.photo-btn.ghost:hover{color:#b5403f;border-color:#ffc9c2}
+.photo-btn[hidden]{display:none}
