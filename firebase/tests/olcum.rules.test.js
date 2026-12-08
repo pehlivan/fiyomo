@@ -91,6 +91,13 @@ describe('meetSurveys (buluşma sonrası soru)', () => {
     await assertFails(answer(GUEST, 'belki'));
     await assertFails(answer(GUEST, 'no', undefined, { note: 'x' }));
   });
+  // main.js renderSurvey bu davranışa dayanır: cevap yokken okuma reddedilir → soru gösterilir.
+  test('henüz cevap yokken okuma reddedilir, cevaptan sonra okunur', async () => {
+    await seedMatch();
+    await assertFails(getDoc(doc(db(GUEST), 'meetSurveys', `${MID}_${GUEST}`)));
+    await assertSucceeds(answer(GUEST, 'yes'));
+    await assertSucceeds(getDoc(doc(db(GUEST), 'meetSurveys', `${MID}_${GUEST}`)));
+  });
   test('başkasının cevabı okunamaz', async () => {
     await seedMatch();
     await assertSucceeds(answer(GUEST, 'no'));
