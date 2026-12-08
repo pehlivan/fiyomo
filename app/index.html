@@ -54,6 +54,7 @@
   </header>
 
   <main class="main" id="discover">
+    <div class="verify-banner" id="verifyBanner" hidden><span aria-hidden="true">📬</span><div><strong>E-postanı doğrulamadın</strong><small>Plan açmak, ilgi göndermek ve mesajlaşmak için doğrula.</small></div><button type="button" id="verifyBannerBtn">Doğrula</button></div>
     <!-- Giriş bandı -->
     <div class="intro">
       <div>
@@ -238,6 +239,19 @@
 <p class="auth-legal">Google ile devam ederek 18 yaşından büyük olduğunu ve <a href="/kosullar/" target="_blank">Kullanım Koşulları</a> ile <a href="/gizlilik/" target="_blank">Gizlilik Metni</a>'ni kabul ettiğini onaylarsın.</p>
 <p class="auth-message" id="authMessage" role="status" aria-live="polite"></p>
 <button class="auth-signout auth-hidden" id="signOutBtn" type="button">Çıkış yap</button>
+</div></div>
+
+<!-- E-posta doğrulaması -->
+<div class="modalback" id="verifyModal"><div class="modal verify-modal">
+<button class="close" id="closeVerify" type="button" aria-label="Kapat">×</button>
+<div class="eyebrow">SON BİR ADIM</div>
+<h2>E-postanı doğrula 📬</h2>
+<p><strong id="verifyEmail"></strong> adresine bir doğrulama bağlantısı gönderdik. Bağlantıya tıkla, sonra buraya dönüp <strong>Doğruladım</strong>'a bas.</p>
+<div class="verify-tip">💡 Gelen kutunda yoksa <strong>Spam / Gereksiz</strong> klasörüne bak. Gönderen: <span>noreply@fiyomo-a2c45.firebaseapp.com</span></div>
+<button class="submit" id="verifyCheck" type="button">Doğruladım</button>
+<button class="share-btn verify-resend" id="verifyResend" type="button">Tekrar gönder</button>
+<p class="auth-message" id="verifyMessage" role="status" aria-live="polite"></p>
+<p class="verify-foot">E-posta adresin yanlış mı? <a href="#" id="verifySignOut">Çıkış yap ve yeniden kaydol</a></p>
 </div></div>
 
 

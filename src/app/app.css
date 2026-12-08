@@ -994,3 +994,20 @@
 .survey-opts button.sel{border-color:var(--coral);background:#fff1ef}
 .survey-opts i{font-style:normal;font-size:17px}
 .survey-done{margin:0;font-size:12px;font-weight:600;color:#1f7a45}
+/* E-posta doğrulaması */
+.verify-modal h2{margin:6px 0 10px}
+.verify-modal p{font-size:14px;line-height:1.55}
+.verify-tip{background:#fff3e6;border:1px solid #ffd9b0;border-radius:14px;padding:10px 12px;font-size:12.5px;line-height:1.5;color:#5b4a3a;margin:14px 0 16px}
+.verify-tip span{word-break:break-all;color:#8a6d55}
+.verify-modal .submit{width:100%}
+.verify-resend{width:100%;margin-top:10px;justify-content:center}
+.verify-modal .auth-message{font-size:12.5px!important;text-align:center}
+.verify-foot{text-align:center;font-size:12.5px!important;color:#7a7080;margin:12px 0 0}
+.verify-foot a{color:var(--coral,#FF5C5C);font-weight:600}
+.verify-banner{display:flex;align-items:center;gap:12px;background:#1A1A2E;color:#fff;border-radius:18px;padding:12px 14px;margin:0 0 16px;box-shadow:0 10px 24px #1a1a2e33}
+.verify-banner[hidden]{display:none}
+.verify-banner>span{font-size:22px}
+.verify-banner div{flex:1;display:flex;flex-direction:column;min-width:0}
+.verify-banner strong{font-size:14px}
+.verify-banner small{font-size:12px;opacity:.8}
+.verify-banner button{background:#FF5C5C;color:#fff;border:0;border-radius:999px;padding:9px 16px;font:700 13px Poppins,sans-serif;cursor:pointer;flex-shrink:0}

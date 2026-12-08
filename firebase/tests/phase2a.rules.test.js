@@ -25,7 +25,7 @@ const GOOGLE_PHOTO = 'https://lh3.googleusercontent.com/a/ACg8ocExample=s96-c';
 let env;
 
 // ───────── Yardımcılar ─────────
-const db = uid => env.authenticatedContext(uid, { email: `${uid}@example.com` }).firestore();
+const db = uid => env.authenticatedContext(uid, { email: `${uid}@example.com`, email_verified: true }).firestore();
 const anon = () => env.unauthenticatedContext().firestore();
 const interestRef = (fs, uid, invite = INVITE) => doc(fs, 'movieDates', invite, 'interests', uid);
 const matchRef = (fs, id) => doc(fs, 'matches', id);

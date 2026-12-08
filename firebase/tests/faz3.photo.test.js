@@ -42,7 +42,7 @@ describe('yükleme doğrulaması', () => {
 
 describe('fotoğraf adresi kuralları', () => {
   let env;
-  const db = () => env.authenticatedContext(UID).firestore();
+  const db = () => env.authenticatedContext(UID, { email_verified: true }).firestore();
   const save = photoURL => setDoc(doc(db(), 'publicProfiles', UID), { uid: UID, displayName: 'Alice', photoURL, updatedAt: serverTimestamp() }, { merge: true });
   before(async () => { env = await initializeTestEnvironment({ projectId: 'demo-fiyomo', firestore: { rules: RULES } }); });
   after(async () => { await env?.cleanup(); });

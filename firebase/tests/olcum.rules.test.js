@@ -14,7 +14,7 @@ const MID = 'inv1_' + GUEST;
 const DAY = 86400000;
 
 let env;
-const db = uid => env.authenticatedContext(uid, { email: `${uid}@example.com` }).firestore();
+const db = uid => env.authenticatedContext(uid, { email: `${uid}@example.com`, email_verified: true }).firestore();
 const seed = fn => env.withSecurityRulesDisabled(async ctx => fn(ctx.firestore()));
 
 before(async () => {

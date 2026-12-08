@@ -17,7 +17,7 @@ const HOST = 'host', ALICE = 'alice', EVE = 'eve';
 const MATCH = 'inv1_alice';
 
 let env;
-const db = uid => env.authenticatedContext(uid, { email: `${uid}@example.com` }).firestore();
+const db = uid => env.authenticatedContext(uid, { email: `${uid}@example.com`, email_verified: true }).firestore();
 const seed = fn => env.withSecurityRulesDisabled(async ctx => fn(ctx.firestore()));
 
 const seededMatch = (extra = {}) => ({

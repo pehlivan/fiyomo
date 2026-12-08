@@ -15,7 +15,7 @@ const INVITER = 'inviterUid01', NEWBIE = 'newbieUid001', OLDIE = 'oldieUid0001',
 const DAY = 86400000;
 
 let env;
-const db = uid => env.authenticatedContext(uid, { email: `${uid}@example.com` }).firestore();
+const db = uid => env.authenticatedContext(uid, { email: `${uid}@example.com`, email_verified: true }).firestore();
 const seed = fn => env.withSecurityRulesDisabled(async ctx => fn(ctx.firestore()));
 const ref = (fs, uid = NEWBIE) => doc(fs, 'referrals', uid);
 // main.js recordReferral ile aynı alanlar

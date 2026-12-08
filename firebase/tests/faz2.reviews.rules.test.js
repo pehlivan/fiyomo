@@ -16,7 +16,7 @@ const MOVIE = 157336;
 const RID = `${MOVIE}_${ALICE}`;
 
 let env;
-const db = uid => env.authenticatedContext(uid, { email: `${uid}@example.com` }).firestore();
+const db = uid => env.authenticatedContext(uid, { email: `${uid}@example.com`, email_verified: true }).firestore();
 const seed = fn => env.withSecurityRulesDisabled(async ctx => fn(ctx.firestore()));
 
 // main.js saveReview ile aynı alanlar
