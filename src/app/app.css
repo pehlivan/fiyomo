@@ -456,31 +456,6 @@
     box-shadow: 0 4px 14px #1a1a2e20;
   }
   .map-tools button:hover { background: var(--cream); }
-  .map-legend {
-    position: absolute;
-    left: 14px;
-    top: 14px;
-    z-index: 500;
-    background: #ffffffed;
-    padding: 8px 11px;
-    border-radius: 10px;
-    font-size: 10px;
-    font-weight: 700;
-    color: var(--midnight);
-    box-shadow: 0 4px 15px #1a1a2e12;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .legend-badge {
-    background: var(--midnight);
-    color: var(--popcorn);
-    border: 1.5px solid var(--popcorn);
-    border-radius: 6px;
-    padding: 1px 6px;
-    font-size: 9px;
-    font-weight: 800;
-  }
   .cinema-popup { min-width: 235px; font-family: 'Poppins', sans-serif; color: #1A1A2E; }
   .cinema-popup strong { font-size: 13.5px; display: block; margin-top: 4px; }
   .cinema-popup .popup-sub { font-size: 10px; color: #736a77; margin: 3px 0 9px; }
