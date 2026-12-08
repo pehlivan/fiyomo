@@ -8,7 +8,7 @@ rules_version = '2';
 // Faz 1:  `matches/{matchId}/messages` (yalnızca iki katılımcı), eşleşmede son mesaj özeti,
 //         engelleme/engel kaldırma ve yalnızca oluşturulabilen `reports`.
 // Faz 3:  `referrals/{uid}` davet kaydı (yeni üye bir kez oluşturur, davet eden sayar);
-//         eşleşmede buluşma günü check-in'i (`checkins.{uid}`).
+//         eşleşmede buluşma günü check-in'i (`checkins.{uid}`); Vercel Blob profil fotoğrafı adresleri.
 //
 // Test: firebase/ klasöründe `npm test` (Firebase Emulator, demo projesi; canlıya dokunmaz).
 
@@ -29,10 +29,12 @@ service cloud.firestore {
         : request.resource.data.diff(resource.data).affectedKeys();
     }
 
-    // Yalnızca boş değer, Google profil fotoğrafı veya Firebase Storage adresi.
+    // Yalnızca boş değer, Google profil fotoğrafı, Firebase Storage adresi veya
+    // (Faz 3) /api/upload-photo ile Vercel Blob'a yüklenmiş profil fotoğrafı.
     function okPhoto(v) {
       return v == '' || (v is string && v.size() <= 2048 &&
-        v.matches('https://(lh[0-9]+[.]googleusercontent[.]com|firebasestorage[.]googleapis[.]com)/.*'));
+        (v.matches('https://(lh[0-9]+[.]googleusercontent[.]com|firebasestorage[.]googleapis[.]com)/.*')
+         || v.matches('https://[a-z0-9]+[.]public[.]blob[.]vercel-storage[.]com/profile-photos/[A-Za-z0-9]+/[A-Za-z0-9._-]+')));
     }
 
     function inviteDoc(inviteId) {

@@ -405,8 +405,19 @@
     <h2>Film profilin</h2>
     <p>Topluluğa biraz kendinden ve sevdiğin filmlerden bahset.</p>
     <div class="profile-intro">
-      <div class="profile-photo" id="profilePhotoPreview">F</div>
-      <div><strong id="profileNamePreview">FIYOMO Üyesi</strong><div class="profile-help" style="margin:4px 0 0">Profilin hesabına güvenle kaydedilir.</div></div>
+      <label class="profile-photo-wrap" for="photoInput" title="Fotoğrafını değiştir">
+        <div class="profile-photo" id="profilePhotoPreview">F</div>
+        <span class="photo-edit" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.4-2h5l1.4 2h1.6A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.4"/></svg></span>
+      </label>
+      <div>
+        <strong id="profileNamePreview">FIYOMO Üyesi</strong>
+        <div class="photo-actions">
+          <label class="photo-btn" for="photoInput" id="photoUploadLabel">Fotoğraf yükle</label>
+          <button class="photo-btn ghost" id="photoRemove" type="button" hidden>Kaldır</button>
+        </div>
+        <input id="photoInput" type="file" accept="image/*" hidden>
+        <div class="profile-help" id="photoHelp" style="margin:6px 0 0">Yüzünün net göründüğü bir fotoğraf güven verir.</div>
+      </div>
     </div>
     <form id="profileForm">
       <div class="profile-grid">

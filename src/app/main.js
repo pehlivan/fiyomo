@@ -74,17 +74,23 @@ function friendlyError(error) {
   };
   return messages[error.code] || 'Bir şeyler ters gitti. Lütfen tekrar dene.';
 }
+// Faz 3: profil fotoğrafı profilde (publicProfiles.photoURL) tutulur; yüklenmiş fotoğraf veya
+// kaldırılmış (boş) değer Google fotoğrafından önce gelir. Profil yüklenmeden Google fotoğrafı kullanılır.
+function myPhoto(user = auth.currentUser) {
+  if (currentProfile && 'photoURL' in currentProfile) return currentProfile.photoURL || '';
+  return user?.photoURL || '';
+}
 function showSignedInUser(user) {
   window.fiyomoUser = user ? {
     uid: user.uid,
     displayName: user.displayName || '',
     email: user.email || '',
-    photoURL: user.photoURL || ''
+    photoURL: myPhoto(user)
   } : null;
   const label = user.displayName || user.email || 'Hesabım';
   accountBtn.textContent = user.displayName ? user.displayName.trim().split(/\s+/).slice(0,2).map(x => x[0]).join('').toLocaleUpperCase('tr-TR') : (user.email || 'U').slice(0,1).toLocaleUpperCase('tr-TR');
   accountBtn.title = label + ' · Profil';
-  const accountPhoto = cssImageUrl(user.photoURL || '');
+  const accountPhoto = cssImageUrl(myPhoto(user));
   accountBtn.style.backgroundImage = accountPhoto;
   accountBtn.style.backgroundSize = 'cover';
   accountBtn.style.color = accountPhoto ? 'transparent' : 'white';
@@ -249,6 +255,11 @@ function setProfilePreview(name, photoURL) {
     preview.replaceChildren(img);
   }
   else preview.textContent = (name || 'F').trim().slice(0, 1).toLocaleUpperCase('tr-TR');
+  const has = !!(photoURL && cssImageUrl(photoURL));
+  const label = document.getElementById('photoUploadLabel');
+  if (label) label.textContent = has ? 'Fotoğrafı değiştir' : 'Fotoğraf yükle';
+  const remove = document.getElementById('photoRemove');
+  if (remove) remove.hidden = !has;
 }
 function fillProfileForm(data, user) {
   profileFields.name.value = data.displayName || user.displayName || '';
@@ -263,7 +274,7 @@ function fillProfileForm(data, user) {
   favSearch.value = '';
   closeFavResults();
   renderFavs();
-  setProfilePreview(profileFields.name.value || user.email, user.photoURL);
+  setProfilePreview(profileFields.name.value || user.email, myPhoto(user));
 }
 async function loadOrCreateProfile(user) {
   const profileRef = doc(db, 'users', user.uid);
@@ -358,7 +369,7 @@ profileForm.addEventListener('submit', async event => {
     uid: user.uid,
     displayName,
     email: user.email || '',
-    photoURL: user.photoURL || '',
+    photoURL: myPhoto(user),
     age,
     gender: profileFields.gender.value,
     city: profileFields.city.value.trim() || 'İstanbul',
@@ -375,7 +386,7 @@ profileForm.addEventListener('submit', async event => {
     const publicData = {
       uid: user.uid,
       displayName,
-      photoURL: user.photoURL || '',
+      photoURL: myPhoto(user),
       age,
       gender: profileFields.gender.value,
       city: profileFields.city.value.trim() || 'İstanbul',
@@ -394,7 +405,7 @@ profileForm.addEventListener('submit', async event => {
     if (user.displayName !== displayName) await updateProfile(user, { displayName });
     currentProfile = { ...privateData, ...publicData };
     showSignedInUser({ ...user, displayName });
-    setProfilePreview(displayName, user.photoURL);
+    setProfilePreview(displayName, myPhoto(user));
     profileNotice('Profilin kaydedildi.', 'success');
     window.showFiyomoToast?.('Profil kaydedildi.');
     setTimeout(closeProfile, 850);
@@ -711,7 +722,7 @@ async function toggleInviteInterest(item, button, mode = 'toggle') {
       const data = {
         userUid:user.uid,
         displayName:(profile.displayName || user.displayName || user.email?.split('@')[0] || 'FIYOMO Üyesi').slice(0, 80),
-        photoURL:user.photoURL || '',
+        photoURL:myPhoto(user),
         status:'pending',
         createdAt:serverTimestamp(),
         updatedAt:serverTimestamp()
@@ -1410,7 +1421,7 @@ function showCelebration(m, uid) {
   celebrateMatchId = m.id;
   const other = otherOf(m, uid);
   const me = auth.currentUser;
-  fillFace(document.getElementById('celebrateMe'), currentProfile?.displayName || me?.displayName, me?.photoURL);
+  fillFace(document.getElementById('celebrateMe'), currentProfile?.displayName || me?.displayName, myPhoto(me));
   fillFace(document.getElementById('celebrateOther'), other.name, '');
   if (other.uid) getPublicProfile(other.uid).then(p => { if (p?.photoURL && celebrateMatchId === m.id) fillFace(document.getElementById('celebrateOther'), other.name, p.photoURL); });
   document.getElementById('celebrateSub').textContent = `${other.name} ile aynı filmi birlikte izlemek istiyorsunuz!`;
@@ -1575,7 +1586,13 @@ function renderMeet() {
   };
   const faces = document.createElement('div');
   faces.className = 'meet-faces';
-  faces.append(face(myName, currentProfile?.photoURL || user.photoURL, meIn), face(other.name, '', otherIn));
+  const otherFace = face(other.name, '', otherIn);
+  faces.append(face(myName, myPhoto(user), meIn), otherFace);
+  if (other.uid) getPublicProfile(other.uid).then(p => {
+    const url = cssImageUrl(p?.photoURL || '');
+    const av = otherFace.querySelector('.meet-avatar');
+    if (url && av) { av.textContent = ''; av.style.backgroundImage = url; av.classList.add('has-photo'); }
+  }).catch(() => {});
 
   const time = (m.when || '').slice(11, 16);
   const place = [time, m.cinema].filter(Boolean).join(' · ');
@@ -1746,7 +1763,7 @@ async function publishSharedInvite() {
     await addDoc(collection(db,'movieDates'),{
       ownerUid:user.uid,
       authorName:profile.displayName || user.displayName || user.email?.split('@')[0] || 'FIYOMO Üyesi',
-      authorPhoto:profile.photoURL || user.photoURL || '',
+      authorPhoto:'photoURL' in profile ? (profile.photoURL || '') : myPhoto(user),
       city:profile.city || 'İstanbul',
       kind:kindSelect.value,
       movie:movie.title.slice(0, 120),
@@ -1800,6 +1817,7 @@ onAuthStateChanged(auth, async user => {
     window.dispatchEvent(new Event('fiyomoUserChanged'));
     try {
       await loadOrCreateProfile(user);
+      showSignedInUser(user);
     } catch (error) {
       console.error('FIYOMO profile load failed:', error);
       window.showFiyomoToast?.('Giriş yapıldı ama profil bilgileri yüklenemedi.');
@@ -2064,7 +2082,7 @@ const saveReviewBtn = document.getElementById('saveReview');
 const deleteReviewBtn = document.getElementById('deleteReview');
 const filmModal = document.getElementById('filmModal');
 const STAR_TEXT = ['Puan ver', 'Beğenmedim', 'Fena değil', 'İyiydi', 'Çok iyi', 'Muhteşem'];
-const PHOTO_OK = /^https:\/\/(lh\d+\.googleusercontent\.com|firebasestorage\.googleapis\.com)\//;
+const PHOTO_OK = /^https:\/\/(lh\d+\.googleusercontent\.com\/|firebasestorage\.googleapis\.com\/|[a-z0-9]+\.public\.blob\.vercel-storage\.com\/profile-photos\/[A-Za-z0-9]+\/[A-Za-z0-9._-]+$)/;
 let stopReviewFeed = null;
 let reviewFilm = null;      // {id, title, year, poster}
 let reviewRating = 0;
@@ -2353,7 +2371,8 @@ saveReviewBtn.addEventListener('click', async () => {
   if (!user || !reviewFilm) return;
   if (!reviewRating) { showToast('Önce 1–5 arası puan ver.'); return; }
   const text = reviewText.value.trim().slice(0, 500);
-  const photo = PHOTO_OK.test(user.photoURL || '') && user.photoURL.length <= 2048 ? user.photoURL : '';
+  const mine = myPhoto(user);
+  const photo = PHOTO_OK.test(mine) && mine.length <= 2048 ? mine : '';
   const fields = {
     movieTitle: reviewFilm.title || 'Film',
     movieYear: reviewFilm.year,
@@ -2551,3 +2570,102 @@ document.getElementById('inviteShare')?.addEventListener('click', async () => {
   }
 });
 document.getElementById('inviteLink')?.addEventListener('focus', e => e.target.select());
+// ───────── Faz 3: profil fotoğrafı yükleme ─────────
+// Fotoğraf tarayıcıda ortadan kare kırpılıp 512 px'e küçültülür (WebP, desteklenmezse JPEG)
+// ve /api/upload-photo'ya gönderilir. Sunucu doğrular, depoya yükler ve profile kendisi yazar.
+const PHOTO_SIZE = 512;
+const photoInput = document.getElementById('photoInput');
+const photoHelp = document.getElementById('photoHelp');
+const PHOTO_HELP = photoHelp?.textContent || '';
+
+async function shrinkPhoto(file) {
+  let source;
+  try { source = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+  catch {
+    source = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = URL.createObjectURL(file);
+    });
+  }
+  const w = source.width, h = source.height, side = Math.min(w, h);
+  if (!side) throw new Error('empty');
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = Math.min(PHOTO_SIZE, side);
+  canvas.getContext('2d').drawImage(source, (w - side) / 2, (h - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
+  source.close?.();
+  const toBlob = (type, q) => new Promise(r => canvas.toBlob(r, type, q));
+  let blob = await toBlob('image/webp', 0.85);
+  if (!blob || blob.type !== 'image/webp') blob = await toBlob('image/jpeg', 0.85);
+  if (!blob) throw new Error('encode');
+  return blob;
+}
+const blobToBase64 = blob => new Promise((resolve, reject) => {
+  const r = new FileReader();
+  r.onload = () => resolve(String(r.result).split(',')[1] || '');
+  r.onerror = reject;
+  r.readAsDataURL(blob);
+});
+
+async function sendPhoto(method, image) {
+  const user = auth.currentUser;
+  const idToken = await user.getIdToken();
+  const res = await fetch('/api/upload-photo', {
+    method,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+    body: method === 'POST' ? JSON.stringify({ image }) : undefined
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || 'upload'), { status: res.status });
+  return data.url || '';
+}
+
+function applyMyPhoto(url) {
+  const user = auth.currentUser;
+  if (!user) return;
+  currentProfile = { ...(currentProfile || {}), photoURL: url };
+  profileCache.delete(user.uid);
+  setProfilePreview(profileFields.name.value || user.displayName || user.email, url);
+  showSignedInUser(user);
+}
+function photoBusy(text) {
+  document.querySelector('.profile-photo-wrap')?.classList.toggle('busy', !!text);
+  if (photoHelp) photoHelp.textContent = text || PHOTO_HELP;
+}
+
+photoInput?.addEventListener('change', async () => {
+  const file = photoInput.files?.[0];
+  photoInput.value = '';
+  if (!file || !auth.currentUser) return;
+  if (!file.type.startsWith('image/')) { showToast('Lütfen bir fotoğraf seç.'); return; }
+  if (file.size > 25 * 1024 * 1024) { showToast('Fotoğraf çok büyük (en fazla 25 MB).'); return; }
+  photoBusy('Fotoğrafın yükleniyor…');
+  try {
+    const small = await shrinkPhoto(file);
+    const url = await sendPhoto('POST', await blobToBase64(small));
+    applyMyPhoto(url);
+    showToast('Profil fotoğrafın güncellendi.');
+  } catch (error) {
+    console.error('Photo upload failed:', error);
+    showToast(error.status === 503 ? 'Fotoğraf yükleme henüz açılmadı.' : error.message === 'format' || error.message === 'encode' || error.message === 'empty'
+      ? 'Bu fotoğraf okunamadı. JPEG veya PNG bir fotoğraf dene.' : 'Fotoğraf yüklenemedi. Lütfen tekrar dene.');
+  } finally {
+    photoBusy('');
+  }
+});
+
+document.getElementById('photoRemove')?.addEventListener('click', async () => {
+  if (!auth.currentUser || !confirm('Profil fotoğrafın kaldırılsın mı?')) return;
+  photoBusy('Fotoğrafın kaldırılıyor…');
+  try {
+    await sendPhoto('DELETE');
+    applyMyPhoto('');
+    showToast('Profil fotoğrafın kaldırıldı.');
+  } catch (error) {
+    console.error('Photo remove failed:', error);
+    showToast('Fotoğraf kaldırılamadı. Lütfen tekrar dene.');
+  } finally {
+    photoBusy('');
+  }
+});
