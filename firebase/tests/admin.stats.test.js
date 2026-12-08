@@ -12,7 +12,7 @@ const DAY = 86400000;
 const at = ms => Timestamp.fromMillis(ms);
 
 async function clearAll() {
-  for (const c of ['movieDates', 'matches', 'reviews', 'reports', 'publicProfiles', 'users', 'referrals']) {
+  for (const c of ['movieDates', 'matches', 'reviews', 'reports', 'publicProfiles', 'users', 'referrals', 'meetSurveys', 'signupSources']) {
     const snap = await db.collection(c).get();
     await Promise.all(snap.docs.map(d => db.recursiveDelete(d.ref)));
   }
@@ -60,7 +60,7 @@ describe('Firestore sayımları', () => {
     await db.doc('movieDates/p2').set({ ownerUid: 'b', when: '2026-12-01T21:00', createdAt: at(NOW - 5 * DAY) });
     await db.doc('movieDates/p1/interests/b').set({ status: 'pending' });
     await db.doc('movieDates/p2/interests/a').set({ status: 'accepted' });
-    await db.doc('matches/p2_a').set({ when: '2026-12-01T21:00', createdAt: at(NOW - 4 * DAY), lastMessageAt: at(NOW - 2 * DAY), metAt: at(NOW - 7 * DAY) });
+    await db.doc('matches/p2_a').set({ participantUids: ['b', 'a'], when: '2026-12-01T21:00', createdAt: at(NOW - 4 * DAY), lastMessageAt: at(NOW - 2 * DAY), metAt: at(NOW - 7 * DAY) });
     await db.doc('matches/p2_a/messages/m1').set({ text: 'x', createdAt: at(NOW - 2 * DAY) });
     await db.doc('matches/p2_a/messages/m2').set({ text: 'y', createdAt: at(NOW - 2 * DAY) });
     await db.doc('matches/p1_b').set({ when: '2026-12-09T21:00', createdAt: at(NOW - 1000) });
@@ -69,25 +69,36 @@ describe('Firestore sayımları', () => {
     await db.doc('reports/r1').set({ createdAt: at(NOW) });
     await db.doc('users/a/fcmTokens/tok').set({ token: 'tok' });
     await db.doc('referrals/b').set({ inviterUid: 'a', createdAt: at(NOW - 2 * DAY) });
+    // Ölçüm: 'a' iki kez buluştu (tekrar buluşan 1 kişi), 3 cevaptan 2'si "gelmezdim", kaynaklar
+    await db.doc('matches/p3_a').set({ participantUids: ['c', 'a'], when: '2026-11-20T21:00', createdAt: at(NOW - 20 * DAY), metAt: at(NOW - 18 * DAY) });
+    await db.doc('meetSurveys/p2_a_a').set({ matchId: 'p2_a', uid: 'a', answer: 'no', createdAt: at(NOW - 7 * DAY) });
+    await db.doc('meetSurveys/p2_a_b').set({ matchId: 'p2_a', uid: 'b', answer: 'yes', createdAt: at(NOW - 7 * DAY) });
+    await db.doc('meetSurveys/p3_a_c').set({ matchId: 'p3_a', uid: 'c', answer: 'no', createdAt: at(NOW - 18 * DAY) });
+    await db.doc('signupSources/b').set({ source: 'afis-kanyon', createdAt: at(NOW - 2 * DAY) });
+    await db.doc('signupSources/c').set({ source: 'paylasim', createdAt: at(NOW - 20 * DAY) });
+    await db.doc('signupSources/d').set({ source: 'afis-kanyon', createdAt: at(NOW - 1 * DAY) });
   });
 
   test('toplamlar, oranlar ve günlük seriler', async () => {
     const s = await buildStats({ db, auth: null, Timestamp, now: NOW });
     assert.deepEqual(s.totals, {
-      users: 2, profiles: 2, plans: 2, upcomingPlans: 1, interests: 2, matches: 2, chattedMatches: 1,
+      users: 2, profiles: 2, plans: 2, upcomingPlans: 1, interests: 2, matches: 3, chattedMatches: 1,
       messages: 2, reviews: 1, likes: 1, reports: 1, pushDevices: 1, referrals: 1,
-      metMatches: 1, pastMatches: 1
+      metMatches: 2, pastMatches: 2,
+      surveys: 3, surveyNo: 2, sourceSignups: 3, repeatMeeters: 1
     });
+    assert.deepEqual(s.sources, [{ source: 'afis-kanyon', count: 2 }, { source: 'paylasim', count: 1 }]);
+    assert.equal(s.ratios.wouldNotComeShare, 0.67);
     assert.equal(s.ratios.metShare, 1);
     assert.equal(s.ratios.referralShare, 0.5);
     assert.equal(s.series.referrals[27], 1);
     assert.equal(s.ratios.interestsPerPlan, 1);
-    assert.equal(s.ratios.chattedMatchShare, 0.5);
+    assert.equal(s.ratios.chattedMatchShare, 0.33);
     assert.equal(s.ratios.messagesPerChat, 2);
     assert.equal(s.series.days.length, 30);
     assert.equal(s.series.plans[29], 1);
     assert.equal(s.series.plans[24], 1);
-    assert.equal(s.series.matches.reduce((a, b) => a + b, 0), 2);
+    assert.equal(s.series.matches.reduce((a, b) => a + b, 0), 3);
     assert.equal(s.series.reviews[29], 1);
     assert.equal(s.active, null);
     // Kişisel veri yok

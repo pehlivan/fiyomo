@@ -57,6 +57,22 @@ export async function authStats(auth, starts, now = Date.now(), maxUsers = 20000
   return { total, daily, active1, active7, active30 };
 }
 
+// Kaynak bağlantılarına (?kaynak=) göre yeni üye sayıları, çoktan aza. Yalnızca etiket ve sayı.
+export async function sourceCounts(db) {
+  const snap = await db.collection('signupSources').select('source').get();
+  const counts = new Map();
+  snap.forEach(d => { const s = d.get('source'); if (typeof s === 'string') counts.set(s, (counts.get(s) || 0) + 1); });
+  return [...counts].map(([source, count]) => ({ source, count })).sort((a, b) => b.count - a.count || a.source.localeCompare(b.source));
+}
+
+// En az iki kez "Buluştunuz" yaşamış kişi sayısı (tekrar gelme göstergesi).
+export async function repeatMeeters(db, Timestamp) {
+  const snap = await db.collection('matches').where('metAt', '>', Timestamp.fromMillis(0)).select('participantUids').get();
+  const seen = new Map();
+  snap.forEach(d => (d.get('participantUids') || []).forEach(u => seen.set(u, (seen.get(u) || 0) + 1)));
+  return [...seen.values()].filter(n => n >= 2).length;
+}
+
 export async function buildStats({ db, auth, Timestamp, now = Date.now() }) {
   const starts = dayStarts(now);
   // Plan zamanları İstanbul yerel saatiyle "YYYY-MM-DDTHH:MM" biçiminde saklanır.
@@ -64,6 +80,7 @@ export async function buildStats({ db, auth, Timestamp, now = Date.now() }) {
   const [
     users, profiles, plans, upcomingPlans, interests, matches, chattedMatches, messages,
     reviews, likes, reports, pushDevices, referrals, metMatches, pastMatches,
+    surveys, surveyNo, sourceSignups, sources, repeat,
     plansDaily, matchesDaily, reviewsDaily, referralsDaily
   ] = await Promise.all([
     auth ? authStats(auth, starts, now) : null,
@@ -82,6 +99,12 @@ export async function buildStats({ db, auth, Timestamp, now = Date.now() }) {
     // Faz 3: iki tarafın da "Sinemaya geldim" dediği eşleşmeler / tarihi geçmiş eşleşmeler
     count(db.collection('matches').where('metAt', '>', Timestamp.fromMillis(0))),
     count(db.collection('matches').where('when', '<', nowIso)),
+    // Ölçüm: buluşma sonrası soru, kaynak bağlantıları, tekrar buluşanlar
+    count(db.collection('meetSurveys')),
+    count(db.collection('meetSurveys').where('answer', '==', 'no')),
+    count(db.collection('signupSources')),
+    sourceCounts(db),
+    repeatMeeters(db, Timestamp),
     dailyCounts(db, Timestamp, 'movieDates', starts),
     dailyCounts(db, Timestamp, 'matches', starts),
     dailyCounts(db, Timestamp, 'reviews', starts),
@@ -92,8 +115,10 @@ export async function buildStats({ db, auth, Timestamp, now = Date.now() }) {
     generatedAt: new Date(now).toISOString(),
     totals: {
       users: users ? users.total : profiles, profiles, plans, upcomingPlans, interests, matches, chattedMatches,
-      messages, reviews, likes, reports, pushDevices, referrals, metMatches, pastMatches
+      messages, reviews, likes, reports, pushDevices, referrals, metMatches, pastMatches,
+      surveys, surveyNo, sourceSignups, repeatMeeters: repeat
     },
+    sources,
     active: users ? { day: users.active1, week: users.active7, month: users.active30 } : null,
     ratios: {
       interestsPerPlan: ratio(interests, plans),
@@ -101,7 +126,9 @@ export async function buildStats({ db, auth, Timestamp, now = Date.now() }) {
       chattedMatchShare: ratio(chattedMatches, matches),
       messagesPerChat: ratio(messages, chattedMatches),
       referralShare: ratio(referrals, users ? users.total : profiles),
-      metShare: ratio(metMatches, pastMatches)
+      metShare: ratio(metMatches, pastMatches),
+      // "FIYOMO olmasa gelmezdim" diyenlerin payı
+      wouldNotComeShare: ratio(surveyNo, surveys)
     },
     series: {
       days: starts.map(dayLabel),

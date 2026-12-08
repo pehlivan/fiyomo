@@ -226,6 +226,13 @@
     try { localStorage.setItem('fiyomoRef', JSON.stringify({ uid: ref, at: Date.now() })); } catch {}
     document.getElementById('inviteNote').hidden = false;
   }
+  // Kaynak bağlantısı (?kaynak=afis-kanyon): yalnızca sayım için; uygulama ilk profilde kaydeder.
+  const src = (new URLSearchParams(location.search).get('kaynak') || '').trim().toLocaleLowerCase('tr-TR')
+    .replace(/[çğıöşü]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' })[c])
+    .replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+  if (/^[a-z0-9][a-z0-9-]{0,39}$/.test(src)) {
+    try { localStorage.setItem('fiyomoSrc', JSON.stringify({ source: src, at: Date.now() })); } catch {}
+  }
 </script>
 </body>
 </html>

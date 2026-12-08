@@ -965,3 +965,32 @@
 .photo-btn.ghost{background:transparent;color:#7d7180;border:1px solid #e7dbd2}
 .photo-btn.ghost:hover{color:#b5403f;border-color:#ffc9c2}
 .photo-btn[hidden]{display:none}
+/* ───────── Paylaşım kartı ───────── */
+.poster-share{position:absolute;top:9px;right:9px;z-index:2;border:0;border-radius:999px;background:#ffffffe6;color:var(--midnight);font:inherit;font-size:9.5px;font-weight:800;padding:5px 10px;cursor:pointer;box-shadow:0 3px 10px #0003}
+.poster-share:hover{background:#fff}
+.datecard.shared-focus{border-color:var(--coral);box-shadow:0 0 0 3px #ff5c5c55,0 12px 25px #1a1a2e1f}
+.share-modal{max-width:400px}
+.share-preview{position:relative;width:200px;aspect-ratio:9/16;margin:6px auto 14px;border-radius:18px;overflow:hidden;background:linear-gradient(160deg,#1A1A2E,#5b2a4f);box-shadow:0 14px 30px #1a1a2e40}
+.share-preview img{width:100%;height:100%;object-fit:cover;display:block}
+.share-preview img:not([src]){display:none}
+.share-spin{position:absolute;inset:0;margin:auto;width:28px;height:28px;border-radius:50%;border:3px solid #ffffff40;border-top-color:#fff;animation:spin .8s linear infinite;display:none}
+#shareModal.busy .share-spin{display:block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.share-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.share-actions .submit{grid-column:1/-1;margin:0}
+.share-btn{border:1.5px solid #eadfd8;background:#fffaf6;color:var(--midnight);border-radius:12px;padding:10px 12px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.share-btn.wa{background:#25D366;border-color:#25D366;color:#fff}
+.share-link{display:flex;gap:8px;margin-top:10px}
+.share-link input{flex:1;min-width:0;border:1px solid #eadfd8;border-radius:12px;padding:9px 10px;font:inherit;font-size:11px;color:#6f6574;background:#fff}
+
+/* ───────── Buluşma sonrası tek soru ───────── */
+.survey-card{margin:8px 14px 0;background:#fff;border:1px solid #f0e3dc;border-radius:18px;padding:14px;box-shadow:0 8px 20px #31223a12}
+.survey-eyebrow{display:block;font-size:9.5px;font-weight:800;letter-spacing:1.3px;color:var(--coral)}
+.survey-card strong{display:block;font-size:14.5px;line-height:1.3;color:var(--midnight);margin:3px 0 2px}
+.survey-note{display:block;font-size:10.5px;color:#8d8289;margin-bottom:10px}
+.survey-opts{display:grid;gap:6px}
+.survey-opts button{display:flex;align-items:center;gap:9px;text-align:left;border:1.5px solid #eadfd8;background:#fffaf6;border-radius:12px;padding:9px 11px;font:inherit;font-size:12.5px;font-weight:600;color:var(--midnight);cursor:pointer}
+.survey-opts button:hover:not(:disabled){border-color:#ffb3aa}
+.survey-opts button.sel{border-color:var(--coral);background:#fff1ef}
+.survey-opts i{font-style:normal;font-size:17px}
+.survey-done{margin:0;font-size:12px;font-weight:600;color:#1f7a45}

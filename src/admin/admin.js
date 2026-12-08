@@ -100,6 +100,29 @@ function render(s) {
     tile('Davetle gelen üye payı', pct(R.referralShare), `${fmt(T.referrals ?? 0)} / ${fmt(T.users)}`)
   );
 
+  $('impact').replaceChildren(
+    tile('FIYOMO sayesinde gelen', T.surveys ? pct(R.wouldNotComeShare) : '—',
+      T.surveys ? `"Gelmezdim" diyen: ${fmt(T.surveyNo)} / ${fmt(T.surveys)} cevap` : 'Henüz cevap yok'),
+    tile('Tekrar buluşan kişi', fmt(T.repeatMeeters ?? 0), 'En az iki kez sinemada buluşan'),
+    tile('Kaynak bağlantısıyla gelen', fmt(T.sourceSignups ?? 0), 'Afiş, paylaşım kartı, sosyal medya')
+  );
+  const src = s.sources || [];
+  const box = $('sources');
+  box.replaceChildren();
+  if (!src.length) box.append(el('p', 'sources-empty', 'Henüz kaynak bağlantısıyla gelen üye yok. Örnek bağlantı: fiyomo.com/?kaynak=afis-kanyon'));
+  else {
+    const max = Math.max(...src.map(x => x.count));
+    src.slice(0, 15).forEach(({ source, count }) => {
+      const row = el('div', 'src-row');
+      const bar = el('span', 'src-bar');
+      bar.style.width = `${Math.max(4, (count / max) * 100)}%`;
+      const label = source === 'paylasim' ? 'paylasim (paylaşım kartı)' : source;
+      row.append(el('span', 'src-name', label), el('span', 'src-track'), el('span', 'src-count', fmt(count)));
+      row.children[1].append(bar);
+      box.append(row);
+    });
+  }
+
   const charts = $('charts');
   charts.replaceChildren();
   const defs = [['users', 'Yeni üye'], ['plans', 'Yeni film planı'], ['matches', 'Yeni eşleşme'], ['reviews', 'Yeni film yorumu'], ['referrals', 'Davetle gelen üye']];
@@ -197,6 +220,7 @@ function downloadCsv() {
   const rows = [['gun', ...keys].join(',')];
   S.days.forEach((d, i) => rows.push([d, ...keys.map(k => S[k][i])].join(',')));
   rows.push('', 'toplamlar', ...Object.entries(T).map(([k, v]) => `${k},${v}`));
+  if (lastStats.sources?.length) rows.push('', 'kaynak,yeni_uye', ...lastStats.sources.map(x => `${x.source},${x.count}`));
   const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);

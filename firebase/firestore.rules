@@ -9,6 +9,7 @@ rules_version = '2';
 //         engelleme/engel kaldırma ve yalnızca oluşturulabilen `reports`.
 // Faz 3:  `referrals/{uid}` davet kaydı (yeni üye bir kez oluşturur, davet eden sayar);
 //         eşleşmede buluşma günü check-in'i (`checkins.{uid}`); Vercel Blob profil fotoğrafı adresleri.
+// Ölçüm: `signupSources/{uid}` (?kaynak= bağlantısı) ve `meetSurveys/{eşleşme_uid}` (buluşma sonrası soru).
 //
 // Test: firebase/ klasöründe `npm test` (Firebase Emulator, demo projesi; canlıya dokunmaz).
 
@@ -404,6 +405,37 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(userId)).data.createdAt > request.time - duration.value(1, 'd');
       allow update: if false;
       allow delete: if isUser(userId);
+    }
+
+    // ───────── signupSources (kaynak bağlantısı: ?kaynak=afis-kanyon) ─────────
+    // Yeni üyenin hangi bağlantıdan geldiği; kişi başına tek kayıt, yalnızca hesabın ilk gününde.
+    // Kaynak kısa bir etikettir (küçük harf, rakam, tire); kişisel veri içermez.
+    match /signupSources/{userId} {
+      allow read, delete: if isUser(userId);
+      allow create: if isUser(userId)
+        && request.resource.data.keys().hasOnly(['source', 'createdAt'])
+        && request.resource.data.source is string
+        && request.resource.data.source.matches('[a-z0-9][a-z0-9-]{0,39}')
+        && request.resource.data.createdAt == request.time
+        && get(/databases/$(database)/documents/users/$(userId)).data.createdAt > request.time - duration.value(1, 'd');
+      allow update: if false;
+    }
+
+    // ───────── meetSurveys (buluşma sonrası tek soru) ─────────
+    // "FIYOMO olmasa bu akşam gelir miydin?" Belge kimliği <eşleşme>_<uid>: kişi başına bir cevap,
+    // yalnızca iki tarafın da geldiği (metAt yazılmış) eşleşmenin katılımcısı yazabilir. Değiştirilemez.
+    match /meetSurveys/{surveyId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['matchId', 'uid', 'answer', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.matchId is string
+        && surveyId == request.resource.data.matchId + '_' + request.auth.uid
+        && request.resource.data.answer in ['yes', 'no', 'unsure']
+        && request.resource.data.createdAt == request.time
+        && request.auth.uid in get(/databases/$(database)/documents/matches/$(request.resource.data.matchId)).data.participantUids
+        && get(/databases/$(database)/documents/matches/$(request.resource.data.matchId)).data.get('metAt', null) is timestamp;
+      allow update, delete: if false;
     }
 
     // ───────── reports (Faz 1) ─────────
