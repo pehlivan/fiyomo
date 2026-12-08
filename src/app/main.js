@@ -1646,9 +1646,11 @@ function renderSurvey(m, user) {
   const state = surveyState.get(id);
   if (!state) {
     surveyState.set(id, 'loading');
+    // Kural yalnızca kendi cevabını okutur; henüz cevap yoksa belge olmadığından okuma
+    // "permission-denied" döner. Bu "cevaplanmamış" demektir (cevap varsa okuma başarılı olur).
     getDoc(doc(db, 'meetSurveys', id))
       .then(snap => surveyState.set(id, snap.exists() ? 'answered' : 'open'))
-      .catch(() => surveyState.set(id, 'answered')) // okunamazsa sorma
+      .catch(error => surveyState.set(id, error?.code === 'permission-denied' ? 'open' : 'answered'))
       .finally(() => { if (activeMatch()?.id === m.id) renderSurvey(activeMatch(), auth.currentUser); });
     return;
   }
@@ -1863,12 +1865,15 @@ async function publishSharedInvite() {
 }
 document.getElementById('publish').onclick = publishSharedInvite;
 
+let sharedFeedLoaded = false; // ilk plan listesi geldi mi (paylaşılan plan "artık yok" demeden önce)
 function startSharedFeed() {
   if (stopInvitesListener) stopInvitesListener();
   liveInvites = [];
+  sharedFeedLoaded = false;
   if (!auth.currentUser) { renderSharedInvites(); return; }
   const q = query(collection(db,'movieDates'),orderBy('createdAt','desc'));
   stopInvitesListener = onSnapshot(q, async snap => {
+    sharedFeedLoaded = true;
     // Önceki ilgi durumunu koru; yeni durum gelene kadar kart titremesin.
     const previous = new Map(liveInvites.map(x => [x.id, x.myInterest]));
     liveInvites = snap.docs.map(d=>({id:d.id,...d.data(),myInterest:previous.get(d.id)}));
@@ -2785,15 +2790,41 @@ document.getElementById('closeShare')?.addEventListener('click', () => shareModa
 shareModal?.addEventListener('click', e => { if (e.target === shareModal) shareModal.classList.remove('show'); });
 
 // Paylaşılan bağlantıyla gelen (?plan=<id>): akış yüklenince o planın kartına git ve vurgula.
+// Planlar yalnızca üyelere açık: giriş yapmamış ziyaretçiye önce kayıt/giriş penceresi açılır,
+// plan kimliği sekme boyunca saklanır (Google yönlendirmeli girişte adres değişse de kaybolmaz).
+const PLAN_KEY = 'fiyomoPlan';
+const PLAN_ID_RE = /^[A-Za-z0-9]{10,40}$/;
 let pendingPlanId = (() => {
   const id = new URLSearchParams(location.search).get('plan');
-  return id && /^[A-Za-z0-9]{10,40}$/.test(id) ? id : null;
+  if (id && PLAN_ID_RE.test(id)) { try { sessionStorage.setItem(PLAN_KEY, id); } catch {} return id; }
+  try { const saved = sessionStorage.getItem(PLAN_KEY); return saved && PLAN_ID_RE.test(saved) ? saved : null; } catch { return null; }
 })();
+let sharedPlanPrompted = false;
+function clearSharedPlan() {
+  pendingPlanId = null;
+  try { sessionStorage.removeItem(PLAN_KEY); } catch {}
+}
 function focusSharedPlan() {
   if (!pendingPlanId) return;
+  if (!auth.currentUser) {
+    // Oturum durumu belli olduktan sonra (onAuthStateChanged) bir kez sor.
+    if (!sharedPlanPrompted) {
+      sharedPlanPrompted = true;
+      setMode('signup');
+      openAuth();
+      authHeading.textContent = 'Sana bir film planı paylaşıldı 🍿';
+      authDescription.textContent = 'Planı görmek ve "İlgileniyorum" demek için ücretsiz hesap oluştur ya da giriş yap.';
+    }
+    return;
+  }
+  if (!sharedFeedLoaded) return;
   const card = [...dateCards.querySelectorAll('.datecard')].find(c => c.dataset.id === pendingPlanId);
-  if (!card) return;
-  pendingPlanId = null;
+  if (!card) {
+    clearSharedPlan();
+    showToast('Bu plan artık açık değil. Diğer planlara göz at 🍿');
+    return;
+  }
+  clearSharedPlan();
   card.classList.add('shared-focus');
   setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300);
   setTimeout(() => card.classList.remove('shared-focus'), 6000);
