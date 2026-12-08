@@ -57,6 +57,8 @@ function setMode(mode) {
   authHeading.textContent = signup ? 'FIYOMO hesabını oluştur.' : 'Film arkadaşını bul.';
   authDescription.textContent = signup ? 'Hesap oluştur ve film planlarını paylaşmaya başla.' : 'Film planı oluşturmak ve eşleşmek için giriş yap.';
   authSubmit.textContent = signup ? 'Hesap oluştur' : 'Giriş yap';
+  document.getElementById('emailSuggest').hidden = true;
+  document.getElementById('emailFix').hidden = true;
   setMessage('');
 }
 function friendlyError(error) {
@@ -471,11 +473,100 @@ getRedirectResult(auth).then(result => {
   setMessage(friendlyError(error), 'error');
 });
 
+// ───────── E-posta yazımı: alan adı önerileri ve yazım hatası düzeltmesi ─────────
+// "@" yazınca sık kullanılan alan adları tek dokunuşla eklenir; "gmai.com" gibi bir yazım
+// hatasında "gmail.com mu demek istedin?" sorulur (kayıtta ilk denemede durdurur).
+const emailSuggest = document.getElementById('emailSuggest');
+const emailFix = document.getElementById('emailFix');
+const MAIL_DOMAINS = ['gmail.com', 'hotmail.com', 'outlook.com', 'icloud.com', 'yahoo.com',
+  'yandex.com', 'hotmail.com.tr', 'outlook.com.tr', 'live.com', 'yandex.com.tr', 'msn.com', 'me.com', 'protonmail.com'];
+// Gerçek ama popüler adlara çok benzeyen alan adları: bunlar için düzeltme önerilmez.
+const MAIL_OK = new Set([...MAIL_DOMAINS, 'mail.com', 'ymail.com', 'gmx.com', 'gmx.de', 'aol.com', 'proton.me',
+  'yandex.ru', 'hotmail.co.uk', 'yahoo.com.tr', 'mynet.com', 'windowslive.com', 'email.com']);
+const MAIL_MAIN = ['gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'icloud.com', 'yandex.com', 'live.com'];
+function editDistance(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+  }
+  return d[a.length][b.length];
+}
+// Yazım hatası varsa doğru alan adını döndürür (ör. gmai.com → gmail.com, gmail → gmail.com).
+function domainTypoFix(domain) {
+  const dom = String(domain || '').toLowerCase().replace(/[.,]+$/, '');
+  if (!dom || MAIL_OK.has(dom)) return null;
+  let best = null, bestD = 99;
+  for (const m of MAIL_MAIN) {
+    const name = m.split('.')[0];
+    const d = Math.min(editDistance(dom, m), dom.includes('.') ? 99 : editDistance(dom, name));
+    if (d < bestD) { best = m; bestD = d; }
+  }
+  return bestD <= (best === 'live.com' ? 1 : 2) ? best : null;
+}
+function splitEmail(v) {
+  const i = v.lastIndexOf('@');
+  return i < 0 ? null : { local: v.slice(0, i), domain: v.slice(i + 1) };
+}
+function setEmail(value) {
+  authEmail.value = value;
+  renderEmailHelp();
+  authEmail.focus();
+}
+let emailFixShownFor = '';
+function renderEmailHelp({ onBlur = false } = {}) {
+  const v = authEmail.value.trim();
+  const parts = splitEmail(v);
+  // Alan adı önerileri: "@" yazıldı ve alan adı henüz tamamlanmadı.
+  emailSuggest.replaceChildren();
+  const typed = parts?.domain.toLowerCase() || '';
+  const options = parts && parts.local && !onBlur && !MAIL_DOMAINS.includes(typed)
+    ? MAIL_DOMAINS.filter(d => d.startsWith(typed)).slice(0, 5) : [];
+  options.forEach(d => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = '@' + d;
+    // mousedown: input odağını kaybetmeden önce yakala (mobilde de çalışır)
+    b.addEventListener('pointerdown', e => { e.preventDefault(); setEmail(`${parts.local}@${d}`); });
+    emailSuggest.append(b);
+  });
+  emailSuggest.hidden = !options.length;
+  // Yazım hatası: alan adı yazılıp alandan çıkıldığında (veya kayıt denendiğinde) göster.
+  const fix = parts && parts.local && (onBlur || emailFix.dataset.open) ? domainTypoFix(parts.domain) : null;
+  emailFix.replaceChildren();
+  emailFix.hidden = !fix;
+  delete emailFix.dataset.open;
+  if (fix) {
+    const fixed = `${parts.local}@${fix}`;
+    emailFix.dataset.open = '1';
+    emailFix.append(document.createTextNode('Bunu mu demek istedin: '));
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = fixed;
+    b.addEventListener('pointerdown', e => { e.preventDefault(); emailFixShownFor = ''; setEmail(fixed); });
+    emailFix.append(b, document.createTextNode(' ?'));
+  }
+  return fix;
+}
+authEmail.addEventListener('input', () => renderEmailHelp());
+authEmail.addEventListener('blur', () => renderEmailHelp({ onBlur: true }));
+authEmail.addEventListener('focus', () => renderEmailHelp());
+
 authForm.addEventListener('submit', async event => {
   event.preventDefault();
   if (authMode === 'signup' && !document.getElementById('authConsent').checked) {
     setMessage('Devam etmek için 18 yaşından büyük olduğunu ve koşulları kabul ettiğini onaylamalısın.', 'error');
     return;
+  }
+  // Kayıtta yazım hatası olası alan adı: ilk denemede dur ve sor; ikinci denemede kişinin yazdığıyla devam et.
+  if (authMode === 'signup') {
+    const v = authEmail.value.trim();
+    if (renderEmailHelp({ onBlur: true }) && emailFixShownFor !== v) {
+      emailFixShownFor = v;
+      setMessage('E-posta adresini kontrol et: doğrulama bağlantısı bu adrese gidecek.', 'error');
+      return;
+    }
   }
   authSubmit.disabled = true;
   setMessage(authMode === 'signup' ? 'Hesabın oluşturuluyor…' : 'Giriş yapılıyor…');
