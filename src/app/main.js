@@ -139,12 +139,22 @@ function normalizeFavs(data) {
   return (data?.favoriteMovies || []).filter(t => typeof t === 'string' && t.trim())
     .slice(0, FAV_MAX).map(t => ({ id: null, title: t.trim().slice(0, 120), poster: '' }));
 }
+// Çizgi ikonlar (emoji yerine). Yalnızca sabit SVG; kullanıcı verisi içermez.
+const ICONS = {
+  film: '<rect x="3" y="9" width="18" height="11" rx="2"/><path d="m3.5 9 1.6-4.2 15.4 1.3L20 9M8.4 5.1 10 9M14 5.6 15.3 9"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+  flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>'
+};
+const iconSvg = name => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 function posterThumb(film, className = 'fav-poster') {
   const url = tmdbPoster(film.poster);
   const el = document.createElement(url ? 'img' : 'span');
   el.className = className;
   if (url) { el.src = url; el.alt = ''; el.loading = 'lazy'; }
-  else el.textContent = '🎬';
+  else el.innerHTML = iconSvg('film');
   return el;
 }
 function renderFavs() {
@@ -727,7 +737,7 @@ async function checkVerified(silent = false) {
     await auth.currentUser.getIdToken(true); // Firestore kuralları yeni (doğrulanmış) belirteci görsün
     closeVerify();
     updateVerifyUi();
-    window.showFiyomoToast?.('E-postan doğrulandı 🎉 Artık plan açabilir ve eşleşebilirsin.');
+    window.showFiyomoToast?.('E-postan doğrulandı. Artık plan açabilir ve eşleşebilirsin.');
     return true;
   } catch (error) {
     console.warn('Verification check failed:', error?.code || error);
@@ -1339,7 +1349,7 @@ async function showPersonFavorites(uid, container) {
     if (common.length) {
       const badge = document.createElement('span');
       badge.className = 'common-badge';
-      badge.textContent = `🎬 ${common.length} ortak favori`;
+      badge.innerHTML = `${iconSvg('heart')} ${Number(common.length)} ortak favori`;
       badge.title = common.map(f => f.title).join(', ');
       row.append(badge);
     }
@@ -1774,7 +1784,7 @@ function renderMessages(messages, uid) {
   const stick = firstRender || chatList.scrollHeight - chatList.scrollTop - chatList.clientHeight < 80;
   chatList.replaceChildren();
   if (!messages.length) {
-    chatList.append(emptyState('İlk mesajı sen yaz: saati ve buluşma noktasını netleştirin. 🍿'));
+    chatList.append(emptyState('İlk mesajı sen yaz: saati ve buluşma noktasını netleştirin.'));
     return;
   }
   let lastDay = '';
@@ -1969,7 +1979,7 @@ async function checkIn(button) {
     // Karşı taraf aynı anda geldiyse ilk deneme reddedilir; diğer biçimle bir kez daha dene.
     try { await write(otherIn); } catch { await write(!otherIn); }
     notifyEvent('checkin', { matchId: m.id });
-    showToast(otherIn ? 'Buluştunuz! İyi seyirler 🍿' : `${other.name} geldiğini görecek.`);
+    showToast(otherIn ? 'Buluştunuz! İyi seyirler.' : `${other.name} geldiğini görecek.`);
   } catch (error) {
     console.error('Check-in failed:', error);
     showToast('Check-in yapılamadı. Lütfen tekrar dene.');
@@ -2180,7 +2190,7 @@ onAuthStateChanged(auth, async user => {
     renderSharedInvites();
     window.fiyomoUser = null;
     window.dispatchEvent(new Event('fiyomoUserChanged'));
-    accountBtn.textContent = '👤';
+    accountBtn.innerHTML = iconSvg('user');
     accountBtn.title = 'Giriş yap veya hesap oluştur';
     accountBtn.style.backgroundImage = '';
     accountBtn.style.color = 'white';
@@ -2237,7 +2247,7 @@ installBtn.addEventListener('click', async () => {
   deferredInstall.prompt();
   const { outcome } = await deferredInstall.userChoice.catch(() => ({ outcome: 'dismissed' }));
   deferredInstall = null;
-  if (outcome === 'accepted') showToast('FIYOMO ana ekranına ekleniyor 🎉');
+  if (outcome === 'accepted') showToast('FIYOMO ana ekranına ekleniyor.');
 });
 window.addEventListener('appinstalled', () => { installBtn.hidden = true; deferredInstall = null; });
 
@@ -2332,7 +2342,7 @@ async function enableNotifications() {
   if (permission !== 'granted') { await renderNotifyState(); showToast('Bildirim izni verilmedi.'); return false; }
   try {
     await saveCurrentToken(user);
-    showToast('Bildirimler açıldı 🔔');
+    showToast('Bildirimler açıldı.');
     return true;
   } catch (error) {
     console.error('Notification setup failed:', error);
@@ -2432,7 +2442,7 @@ deleteSubmit.addEventListener('click', async () => {
     delete deleteSubmit.dataset.busy;
     deleteModal.classList.remove('show');
     closeProfile();
-    window.showFiyomoToast?.('Hesabın ve verilerin silindi. Seni yeniden görmek isteriz 🍿');
+    window.showFiyomoToast?.('Hesabın ve verilerin silindi. Seni yeniden görmek isteriz.');
   } catch (error) {
     console.error('Account deletion failed:', error?.message || error);
     delete deleteSubmit.dataset.busy;
@@ -2594,7 +2604,7 @@ function reviewCard(r, { compact = false } = {}) {
   let count = Math.max(0, r.likeCount || 0);
   const paint = liked => {
     like.classList.toggle('liked', !!liked);
-    like.textContent = `${liked ? '♥' : '♡'} ${count}`;
+    like.innerHTML = `${iconSvg('heart')} ${Number(count)}`;
     like.setAttribute('aria-pressed', liked ? 'true' : 'false');
   };
   paint(likeState.get(r.id));
@@ -2641,7 +2651,7 @@ function reviewCard(r, { compact = false } = {}) {
     const report = document.createElement('button');
     report.type = 'button';
     report.className = 'review-mini';
-    report.textContent = '⚑';
+    report.innerHTML = iconSvg('flag');
     report.title = 'Uygunsuz yorumu bildir';
     report.setAttribute('aria-label', 'Uygunsuz yorumu bildir');
     report.onclick = async () => {
@@ -2837,7 +2847,7 @@ async function openFilm(film) {
   const posterBox = document.getElementById('filmPoster');
   const url = tmdbPoster(film.poster, 'w185');
   if (url) { const img = document.createElement('img'); img.src = url; img.alt = ''; posterBox.replaceChildren(img); }
-  else posterBox.textContent = '🎬';
+  else posterBox.innerHTML = iconSvg('film');
   document.getElementById('filmTitle').textContent = film.title + (film.year ? ` (${film.year})` : '');
   const stats = document.getElementById('filmStats');
   stats.textContent = 'Yükleniyor…';
@@ -2850,7 +2860,7 @@ async function openFilm(film) {
     const items = snap.docs.map(d => ({ id: d.id, ...d.data() }))
       .sort((a, b) => (b.likeCount || 0) - (a.likeCount || 0) || tsMillis(b.createdAt) - tsMillis(a.createdAt));
     const mine = items.some(r => r.uid === auth.currentUser?.uid);
-    document.getElementById('filmReviewBtn').textContent = mine ? '✎ Yorumunu düzenle' : '⭐ Yorumla';
+    document.getElementById('filmReviewBtn').innerHTML = mine ? `${iconSvg('edit')} Yorumunu düzenle` : `${iconSvg('star')} Yorumla`;
     if (!items.length) {
       stats.textContent = 'Henüz yorum yok';
       list.append(emptyState('Bu filmi ilk yorumlayan sen ol!'));
@@ -3147,7 +3157,7 @@ function focusSharedPlan() {
       sharedPlanPrompted = true;
       setMode('signup');
       openAuth();
-      authHeading.textContent = 'Sana bir film planı paylaşıldı 🍿';
+      authHeading.textContent = 'Sana bir film planı paylaşıldı';
       authDescription.textContent = 'Planı görmek ve "İlgileniyorum" demek için ücretsiz hesap oluştur ya da giriş yap.';
     }
     return;
@@ -3156,7 +3166,7 @@ function focusSharedPlan() {
   const card = [...dateCards.querySelectorAll('.datecard')].find(c => c.dataset.id === pendingPlanId);
   if (!card) {
     clearSharedPlan();
-    showToast('Bu plan artık açık değil. Diğer planlara göz at 🍿');
+    showToast('Bu plan artık açık değil. Diğer planlara göz at.');
     return;
   }
   const id = pendingPlanId;

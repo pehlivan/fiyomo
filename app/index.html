@@ -36,7 +36,6 @@
           <small>FİLM ARKADAŞINI BUL</small>
         </span>
       </a>
-      <span class="pilot-pill"><i></i> İSTANBUL PİLOT BETA</span>
     </div>
 
     <nav class="nav">
@@ -48,36 +47,47 @@
     </nav>
 
     <div class="right">
-      <button class="install-btn" id="installBtn" type="button" hidden>📲 Uygulamayı yükle</button>
-      <button class="location" id="locationBtn" type="button">⌖ &nbsp; İstanbul</button>
-      <button class="avatar" id="accountBtn" type="button" aria-label="Hesap">👤</button>
+      <button class="install-btn" id="installBtn" type="button" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg> Uygulamayı yükle</button>
+      <button class="location" id="locationBtn" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg> İstanbul</button>
+      <button class="avatar" id="accountBtn" type="button" aria-label="Hesap"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button>
     </div>
   </header>
 
   <main class="main" id="discover">
-    <div class="verify-banner" id="verifyBanner" hidden><span aria-hidden="true">📬</span><div><strong>E-postanı doğrulamadın</strong><small>Plan açmak, ilgi göndermek ve mesajlaşmak için doğrula.</small></div><button type="button" id="verifyBannerBtn">Doğrula</button></div>
+    <div class="verify-banner" id="verifyBanner" hidden><span class="vb-ico"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span><div><strong>E-postanı doğrulamadın</strong><small>Plan açmak, ilgi göndermek ve mesajlaşmak için doğrula.</small></div><button type="button" id="verifyBannerBtn">Doğrula</button></div>
     <!-- Giriş bandı -->
     <div class="intro">
-      <div>
-        <div class="eyebrow">İSTANBUL PİLOTU · FİLMLER BİRLİKTE DAHA GÜZEL</div>
-        <h1>İstanbul'da film arkadaşın seni bekliyor. <span style="color:var(--coral)">🍿</span></h1>
-        <p>İstanbul'un iki yakasındaki Paribu Cineverse salonlarını keşfet, sinemanda check-in yap ya da bir film planı paylaş.</p>
+      <div class="intro-copy">
+        <div class="eyebrow">FİLMLER BİRLİKTE DAHA GÜZEL</div>
+        <h1>İstanbul'da film arkadaşın <em>seni bekliyor.</em></h1>
+        <p>İstanbul'un iki yakasındaki salonları keşfet, sinemanda check-in yap ya da bir film planı paylaş.</p>
+        <div class="hero-actions">
+          <button class="create" id="openModal" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Film planı oluştur</button>
+          <button class="create swipe-open" id="openSwipe" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="12" height="16" rx="2.5"/><path d="M5 6.5v12A2.5 2.5 0 0 0 7.5 21H15"/></svg> Kaydırarak keşfet</button>
+        </div>
         <div class="hero-stats">
-          <div class="hero-stat"><strong id="heroParibuCount">29</strong> Paribu Cineverse salonu haritada</div>
+          <div class="hero-stat"><strong id="heroCinemaCount">41</strong> sinema salonu haritada</div>
           <div class="hero-stat"><strong>Anadolu &amp; Avrupa</strong> tüm şehir</div>
         </div>
       </div>
-      <div class="hero-actions">
-        <button class="create swipe-open" id="openSwipe" type="button">🔥 Kaydırarak keşfet</button>
-        <button class="create" id="openModal" type="button">＋ Film planı oluştur</button>
+      <div class="seat-scene" aria-hidden="true">
+        <div class="screen"></div>
+        <div class="beam"></div>
+        <div class="seat-rows">
+          <div class="seat-row"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="seat-row"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="seat-row"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="seat-row"><i></i><i></i><i></i><i></i><i class="pair"></i><i class="pair"></i><i></i><i></i><i></i><i></i></div>
+          <div class="seat-row"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <span class="seat-tag">Yan koltuk boş</span>
       </div>
     </div>
-
     <!-- Plan filtreleri -->
     <div class="filters">
       <button class="chip active" data-filter="all" type="button">Tüm planlar</button>
       <button class="chip" data-filter="tickets" type="button"><span class="dot"></span>İki bilet</button>
-      <button class="chip" data-filter="popcorn" type="button">🍿 Patlamış mısır</button>
+      <button class="chip" data-filter="popcorn" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10h12l-1.6 11H7.6z"/><path d="M10 10l.4 11M14 10l-.4 11"/><path d="M7 10a2.4 2.4 0 0 1 1.8-3.9A2.6 2.6 0 0 1 12 4a2.6 2.6 0 0 1 3.2 2.1A2.4 2.4 0 0 1 17 10"/></svg> Patlamış mısır</button>
       <button class="chip" data-filter="spontaneous" type="button">Spontane</button>
       <button class="chip" data-filter="tonight" type="button">Bu akşam</button>
     </div>
@@ -89,14 +99,13 @@
         <div class="panelhead">
           <div>
             <h2>İstanbul sinemalarını keşfet</h2>
-            <span>Paribu Cineverse salonları ve diğer sinemalar</span>
+            <span>İstanbul'un iki yakasındaki sinema salonları</span>
           </div>
-          <span>⌖ İstanbul pilotu</span>
         </div>
 
         <div class="map-filter-bar">
           <button class="mchip active" data-mapfilter="all" type="button">Tüm İstanbul</button>
-          <button class="mchip" data-mapfilter="paribu" type="button">★ Yalnızca Paribu Cineverse</button>
+          <button class="mchip" data-mapfilter="paribu" type="button">Paribu Cineverse</button>
           <button class="mchip" data-mapfilter="anadolu" type="button">Anadolu Yakası</button>
           <button class="mchip" data-mapfilter="avrupa" type="button">Avrupa Yakası</button>
         </div>
@@ -105,18 +114,18 @@
           <div class="map">
             <div id="liveMap" aria-label="İstanbul sinemalarını gösteren etkileşimli harita"></div>
             <div class="map-tools">
-              <button id="locateMe" type="button">◎ &nbsp; Konumumu kullan</button>
-              <button id="resetIstanbul" type="button">⌖ &nbsp; Tüm İstanbul</button>
+              <button id="locateMe" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22"/></svg> Konumumu kullan</button>
+              <button id="resetIstanbul" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6.5v13.5L9 17.5l6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg> Tüm İstanbul</button>
             </div>
             <div class="map-status" id="mapStatus">İstanbul sinemaları yükleniyor…</div>
           </div>
         </div>
 
         <div class="mapfoot">
-          <span id="cinemaCount">29 Paribu Cineverse salonu</span>
+          <span id="cinemaCount">41 sinema salonu</span>
           <span>© OpenStreetMap katkıcıları</span>
         </div>
-        <div class="beta-note">İstanbul pilotu: 29 Paribu Cineverse salonunun tamamı haritada. Bir salona tıklayıp check-in yapabilir ya da doğrudan o salon için film planı oluşturabilirsin.</div>
+        <div class="beta-note">Bir salona tıklayıp check-in yapabilir ya da doğrudan o salon için film planı oluşturabilirsin.</div>
       </section>
 
       <!-- Sağ: Film planları -->
@@ -132,10 +141,10 @@
         <div class="cards" id="dateCards"></div>
 
         <div class="bottomnote">
-          <div class="popicon">🍿</div>
+          <div class="popicon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></div>
           <div>
             <strong>İpucu</strong>
-            <span>Haritada bir Paribu Cineverse noktasına tıkla; check-in yap ya da o sinema için plan oluştur.</span>
+            <span>Haritada bir sinemaya tıkla; check-in yap ya da o sinema için plan oluştur.</span>
           </div>
         </div>
       </section>
@@ -145,24 +154,24 @@
     <section class="panel community" id="community">
       <div class="panelhead community-head">
         <div>
-          <h2>🎬 Topluluk yorumları</h2>
+          <h2>Topluluk yorumları</h2>
           <span>FIYOMO üyelerinin izledikleri filmler hakkında yazdıkları</span>
         </div>
-        <button class="create review-open" id="openReview" type="button">⭐ Film yorumla</button>
+        <button class="create review-open" id="openReview" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> Film yorumla</button>
       </div>
       <div class="review-feed" id="reviewFeed"><div class="empty-state">Yorumları görmek için giriş yap.</div></div>
     </section>
 
-    <div class="footerhint">FIYOMO · İSTANBUL PİLOT BETA · Harita verisi © OpenStreetMap katkıcıları · Film verisi ve afişler <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>'den alınır; FIYOMO, TMDB tarafından onaylanmış değildir. · <a href="/gizlilik/">Gizlilik ve KVKK</a> · <a href="/kosullar/">Kullanım koşulları</a> · FIYOMO, <a href="https://mentorise.net/" target="_blank" rel="noopener">Mentorise Ltd</a>'nin bir girişimidir.</div>
+    <div class="footerhint">FIYOMO · Harita verisi © OpenStreetMap katkıcıları · Film verisi ve afişler <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>'den alınır; FIYOMO, TMDB tarafından onaylanmış değildir. · <a href="/gizlilik/">Gizlilik ve KVKK</a> · <a href="/kosullar/">Kullanım koşulları</a> · FIYOMO, <a href="https://mentorise.net/" target="_blank" rel="noopener">Mentorise Ltd</a>'nin bir girişimidir.</div>
   </main>
 
   <!-- Mobil alt bar -->
   <nav class="mobilebar">
-    <a class="active" href="#discover"><b>⌂</b>Keşfet</a>
-    <a href="#map"><b>⌖</b>Harita</a>
-    <a href="#" id="mobileCreate"><b class="plus">＋</b>Oluştur</a>
-    <a href="#matches" id="mobileMatches"><b>♡</b>Eşleşmeler</a>
-    <a href="#" id="mobileProfile"><b>◉</b>Profil</a>
+    <a class="active" href="#discover"><b><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/></svg></b>Keşfet</a>
+    <a href="#map"><b><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6.5v13.5L9 17.5l6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg></b>Harita</a>
+    <a href="#" id="mobileCreate"><b class="plus"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></b>Oluştur</a>
+    <a href="#matches" id="mobileMatches"><b><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></b>Eşleşmeler</a>
+    <a href="#" id="mobileProfile"><b><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></b>Profil</a>
   </nav>
 </div>
 
@@ -246,9 +255,9 @@
 <div class="modalback" id="verifyModal"><div class="modal verify-modal">
 <button class="close" id="closeVerify" type="button" aria-label="Kapat">×</button>
 <div class="eyebrow">SON BİR ADIM</div>
-<h2>E-postanı doğrula 📬</h2>
+<h2>E-postanı doğrula</h2>
 <p><strong id="verifyEmail"></strong> adresine bir doğrulama bağlantısı gönderdik. Bağlantıya tıkla, sonra buraya dönüp <strong>Doğruladım</strong>'a bas.</p>
-<div class="verify-tip">💡 Gelen kutunda yoksa <strong>Spam / Gereksiz</strong> klasörüne bak. Gönderen: <span>noreply@fiyomo-a2c45.firebaseapp.com</span></div>
+<div class="verify-tip">Gelen kutunda yoksa <strong>Spam / Gereksiz</strong> klasörüne bak. Gönderen: <span>noreply@fiyomo-a2c45.firebaseapp.com</span></div>
 <button class="submit" id="verifyCheck" type="button">Doğruladım</button>
 <button class="share-btn verify-resend" id="verifyResend" type="button">Tekrar gönder</button>
 <p class="auth-message" id="verifyMessage" role="status" aria-live="polite"></p>
@@ -306,7 +315,7 @@
         <button type="button" role="radio" data-v="5" aria-label="5 yıldız">★</button>
         <span class="star-label" id="starLabel">Puan ver</span>
       </div>
-      <textarea id="reviewText" maxlength="500" rows="4" placeholder="Ne düşündün? (isteğe bağlı — spoiler vermemeye çalış 🙂)"></textarea>
+      <textarea id="reviewText" maxlength="500" rows="4" placeholder="Ne düşündün? (isteğe bağlı — spoiler vermemeye çalış)"></textarea>
       <div class="review-count" id="reviewCount">0/500</div>
       <div class="profile-actions">
         <button class="submit" id="saveReview" type="button">Yorumu paylaş</button>
@@ -336,7 +345,7 @@
 <!-- Bildirim izni önerisi -->
 <div class="ios-install notify-prompt" id="notifyPrompt" hidden role="dialog" aria-labelledby="notifyPromptTitle">
   <button class="ios-install-close" id="notifyPromptClose" type="button" aria-label="Kapat">×</button>
-  <span class="notify-bell" aria-hidden="true">🔔</span>
+  <span class="notify-bell" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 21h4"/></svg></span>
   <div>
     <strong id="notifyPromptTitle">Haber verelim mi?</strong>
     <p>Biri planına ilgi gösterince, eşleşince veya mesaj gelince bildirim gönderelim.</p>
@@ -414,7 +423,7 @@
         </div>
       </div>
     </div>
-    <p class="chat-safety">🛡️ İlk buluşmayı sinema salonunda yap. Para, hediye ya da kişisel bilgi isteyenleri şikâyet et.</p>
+    <p class="chat-safety"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z"/><path d="m9 12 2 2 4-4"/></svg> İlk buluşmayı sinema salonunda yap. Para, hediye ya da kişisel bilgi isteyenleri şikâyet et.</p>
     <div class="meet-card" id="chatMeet" hidden></div>
     <form class="chat-report" id="chatReportForm" hidden>
       <label for="reportReason">Şikâyet sebebi</label>
@@ -499,12 +508,12 @@
         </div>
       </div>
       <div class="my-reviews">
-        <strong>🎬 Yorumladığın filmler <span id="myReviewCount"></span></strong>
+        <strong><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="11" rx="2"/><path d="m3.5 9 1.6-4.2 15.4 1.3L20 9M8.4 5.1 10 9M14 5.6 15.3 9"/></svg> Yorumladığın filmler <span id="myReviewCount"></span></strong>
         <div class="my-reviews-list" id="myReviews"><span class="fav-empty">Henüz film yorumlamadın.</span></div>
       </div>
       <div class="notify-row">
         <div>
-          <strong>🔔 Bildirimler</strong>
+          <strong><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 21h4"/></svg> Bildirimler</strong>
           <small id="notifyStatus">Yeni ilgi, eşleşme ve mesajlarda haber verelim.</small>
         </div>
         <button class="profile-secondary" id="notifyToggle" type="button">Aç</button>

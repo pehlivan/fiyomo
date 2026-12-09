@@ -173,14 +173,14 @@ let activeMapFilter = 'all';
 
 const paribuIcon = L.divIcon({
   className: '',
-  html: '<div class="cinema-pin paribu"><span>P</span></div>',
+  html: '<div class="cinema-pin paribu"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="11" rx="2"/><path d="m3.5 9 1.6-4.2 15.4 1.3L20 9M8.4 5.1 10 9M14 5.6 15.3 9"/></svg></span></div>',
   iconSize: [40, 40],
   iconAnchor: [20, 38],
   popupAnchor: [0, -34]
 });
 const cinemaIcon = L.divIcon({
   className: '',
-  html: '<div class="cinema-pin"><span>▶</span></div>',
+  html: '<div class="cinema-pin"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="11" rx="2"/><path d="m3.5 9 1.6-4.2 15.4 1.3L20 9M8.4 5.1 10 9M14 5.6 15.3 9"/></svg></span></div>',
   iconSize: [34, 34],
   iconAnchor: [17, 32],
   popupAnchor: [0, -28]
@@ -263,7 +263,7 @@ function renderCinemas() {
       zIndexOffset: c.isParibu ? 500 : 0
     }).bindPopup(`
       <div class="cinema-popup">
-        ${c.isParibu ? '<span class="paribu-tag">★ PARİBU CİNEVERSE</span>' : ''}
+        ${c.isParibu ? '<span class="paribu-tag">Paribu Cineverse</span>' : ''}
         <strong>${escapeHtml(c.name)}</strong>
         <div class="popup-sub">${escapeHtml(c.district || 'İstanbul')}</div>
         <div class="popup-stats">
@@ -289,9 +289,10 @@ function renderCinemas() {
     marker.addTo(cinemaLayer);
   });
 
-  const paribuShown = list.filter(x => x.isParibu).length;
-  countEl.textContent = `${paribuShown} Paribu Cineverse · toplam ${list.length} sinema`;
-  setStatus(`İstanbul pilotu aktif: ${paribuShown} Paribu Cineverse salonu haritada.`);
+  countEl.textContent = `${list.length} sinema salonu`;
+  setStatus(`${list.length} sinema salonu haritada.`);
+  const heroCount = document.getElementById('heroCinemaCount');
+  if (heroCount && activeMapFilter === 'all') heroCount.textContent = String(list.length);
 }
 
 // OSM sinemaları build sırasında üretilen sabit dosyadan okunur
@@ -346,10 +347,10 @@ function locate() {
     if (userMarker) map.removeLayer(userMarker);
     userMarker = L.marker([latitude, longitude], { icon: userIcon }).addTo(map).bindPopup('Yaklaşık konumun');
     userMarker.openPopup();
-    document.getElementById('locationBtn').textContent = '◎ Konumun · İstanbul';
+    document.getElementById('locationBtn').lastChild.textContent = ' Konumun · İstanbul';
     showToast('Harita konumuna göre ortalandı.');
   }, () => {
-    setStatus('İstanbul\'daki tüm Paribu Cineverse salonları gösteriliyor.');
+    setStatus('İstanbul\'daki tüm sinemalar gösteriliyor.');
     showToast('Konum alınamadı, tüm İstanbul gösteriliyor.');
   }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 120000 });
 }
