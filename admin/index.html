@@ -50,6 +50,20 @@
     </section>
 
     <section>
+      <h2>Sinemalar</h2>
+      <p class="lead">Planların açıldığı salonlar. Sayılar: plan · eşleşme · sinemada buluşma.</p>
+      <div class="chain-bar">
+        <div class="chips" role="group" aria-label="Sinema zinciri">
+          <button class="chip active" type="button" data-chain="all" aria-pressed="true">Tüm sinemalar</button>
+          <button class="chip" type="button" data-chain="paribu" aria-pressed="false">Paribu Cineverse</button>
+        </div>
+        <button class="btn" id="cgvBtn" type="button" hidden>Özet sayfasını aç</button>
+      </div>
+      <div class="kpis ratios" id="paribuKpis" hidden></div>
+      <div class="sources" id="cinemas"></div>
+    </section>
+
+    <section>
       <h2>Son 30 gün</h2>
       <p class="lead">Günlük yeni kayıtlar. Bir sütunun üzerine gelince o günün sayısı görünür.</p>
       <div class="charts" id="charts"></div>
@@ -60,6 +74,13 @@
     </section>
   </div>
 </main>
+
+<!-- CGV Mars için tek sayfalık özet (yazdır / PDF olarak kaydet) -->
+<div class="report-bar" id="reportBar" hidden>
+  <button class="btn ghost" id="reportBack" type="button">← Panele dön</button>
+  <button class="btn" id="reportPrint" type="button">Yazdır / PDF kaydet</button>
+</div>
+<article class="report" id="report" hidden></article>
 
 <div class="tip" id="tip" role="tooltip" hidden></div>
 <script type="module" src="/src/admin/admin.js"></script>

@@ -56,21 +56,21 @@ describe('Firestore sayımları', () => {
     await clearAll();
     await db.doc('publicProfiles/a').set({ uid: 'a' });
     await db.doc('publicProfiles/b').set({ uid: 'b' });
-    await db.doc('movieDates/p1').set({ ownerUid: 'a', when: '2026-12-09T21:00', createdAt: at(NOW - 1000) });
-    await db.doc('movieDates/p2').set({ ownerUid: 'b', when: '2026-12-01T21:00', createdAt: at(NOW - 5 * DAY) });
+    await db.doc('movieDates/p1').set({ ownerUid: 'a', cinema: 'Paribu Cineverse Akasya', when: '2026-12-09T21:00', createdAt: at(NOW - 1000) });
+    await db.doc('movieDates/p2').set({ ownerUid: 'b', cinema: 'Paribu Cineverse Kanyon', when: '2026-12-01T21:00', createdAt: at(NOW - 5 * DAY) });
     await db.doc('movieDates/p1/interests/b').set({ status: 'pending' });
     await db.doc('movieDates/p2/interests/a').set({ status: 'accepted' });
-    await db.doc('matches/p2_a').set({ participantUids: ['b', 'a'], when: '2026-12-01T21:00', createdAt: at(NOW - 4 * DAY), lastMessageAt: at(NOW - 2 * DAY), metAt: at(NOW - 7 * DAY) });
+    await db.doc('matches/p2_a').set({ participantUids: ['b', 'a'], cinema: 'Paribu Cineverse Kanyon', when: '2026-12-01T21:00', createdAt: at(NOW - 4 * DAY), lastMessageAt: at(NOW - 2 * DAY), metAt: at(NOW - 7 * DAY) });
     await db.doc('matches/p2_a/messages/m1').set({ text: 'x', createdAt: at(NOW - 2 * DAY) });
     await db.doc('matches/p2_a/messages/m2').set({ text: 'y', createdAt: at(NOW - 2 * DAY) });
-    await db.doc('matches/p1_b').set({ when: '2026-12-09T21:00', createdAt: at(NOW - 1000) });
+    await db.doc('matches/p1_b').set({ cinema: 'Paribu Cineverse Akasya', when: '2026-12-09T21:00', createdAt: at(NOW - 1000) });
     await db.doc('reviews/1_a').set({ createdAt: at(NOW - 1000) });
     await db.doc('reviews/1_a/likes/b').set({ uid: 'b' });
     await db.doc('reports/r1').set({ createdAt: at(NOW) });
     await db.doc('users/a/fcmTokens/tok').set({ token: 'tok' });
     await db.doc('referrals/b').set({ inviterUid: 'a', createdAt: at(NOW - 2 * DAY) });
     // Ölçüm: 'a' iki kez buluştu (tekrar buluşan 1 kişi), 3 cevaptan 2'si "gelmezdim", kaynaklar
-    await db.doc('matches/p3_a').set({ participantUids: ['c', 'a'], when: '2026-11-20T21:00', createdAt: at(NOW - 20 * DAY), metAt: at(NOW - 18 * DAY) });
+    await db.doc('matches/p3_a').set({ participantUids: ['c', 'a'], cinema: 'Atlas 1948', when: '2026-11-20T21:00', createdAt: at(NOW - 20 * DAY), metAt: at(NOW - 18 * DAY) });
     await db.doc('meetSurveys/p2_a_a').set({ matchId: 'p2_a', uid: 'a', answer: 'no', createdAt: at(NOW - 7 * DAY) });
     await db.doc('meetSurveys/p2_a_b').set({ matchId: 'p2_a', uid: 'b', answer: 'yes', createdAt: at(NOW - 7 * DAY) });
     await db.doc('meetSurveys/p3_a_c').set({ matchId: 'p3_a', uid: 'c', answer: 'no', createdAt: at(NOW - 18 * DAY) });
@@ -101,6 +101,10 @@ describe('Firestore sayımları', () => {
     assert.equal(s.series.matches.reduce((a, b) => a + b, 0), 3);
     assert.equal(s.series.reviews[29], 1);
     assert.equal(s.active, null);
+    // Sinema dağılımı (CGV Mars = Paribu Cineverse)
+    assert.deepEqual(s.paribu, { venues: 2, plans: 2, matches: 2, met: 1 });
+    assert.deepEqual(s.cinemas[0], { name: 'Paribu Cineverse Akasya', paribu: true, plans: 1, matches: 1, met: 0 });
+    assert.deepEqual(s.cinemas.find(c => c.name === 'Atlas 1948'), { name: 'Atlas 1948', paribu: false, plans: 0, matches: 1, met: 1 });
     // Kişisel veri yok
     assert.ok(!JSON.stringify(s).includes('"text"'));
   });

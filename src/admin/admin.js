@@ -71,6 +71,7 @@ function render(s) {
   $('dash').hidden = false;
   $('refreshBtn').hidden = false;
   $('csvBtn').hidden = false;
+  renderCinemas(s);
   $('updated').textContent = 'Güncellendi: ' + new Date(s.generatedAt).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const T = s.totals, S = s.series;
   const last7 = arr => arr ? `Son 7 gün: +${fmt(sum(arr, -7))}` : '';
@@ -129,6 +130,116 @@ function render(s) {
   defs.forEach(([key, title]) => { if (S[key]) charts.append(barChart(title, S.days, S[key])); });
   renderTable(S, defs.filter(([k]) => S[k]));
 }
+
+// ── Sinemalar: varsayılan tarafsız liste; "Paribu Cineverse" düğmesiyle zincire özel görünüm ──
+const shortCinema = n => String(n).replace(/^Paribu Cineverse\s+/i, '');
+let chain = 'all';
+document.querySelectorAll('[data-chain]').forEach(b => b.addEventListener('click', () => {
+  chain = b.dataset.chain;
+  document.querySelectorAll('[data-chain]').forEach(x => { x.classList.toggle('active', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+  if (lastStats) renderCinemas(lastStats);
+}));
+function renderCinemas(s) {
+  const P = s.paribu || { venues: 0, plans: 0, matches: 0, met: 0 }, T = s.totals;
+  const share = (a, b) => (b ? pct(a / b) : '—');
+  const paribuView = chain === 'paribu';
+  $('paribuKpis').hidden = !paribuView;
+  $('cgvBtn').hidden = !paribuView;
+  if (paribuView) $('paribuKpis').replaceChildren(
+    tile('Paribu Cineverse salonlarında plan', fmt(P.plans), `Tüm planların ${share(P.plans, T.plans)} · ${fmt(P.venues)} salon`),
+    tile('Paribu Cineverse salonlarında eşleşme', fmt(P.matches), `Tüm eşleşmelerin ${share(P.matches, T.matches)}`),
+    tile('Paribu Cineverse salonunda buluşan kişi', fmt(P.met * 2), `${fmt(P.met)} buluşma × 2 kişi`)
+  );
+  const list = (s.cinemas || []).filter(c => (c.plans || c.matches) && (!paribuView || c.paribu));
+  const box = $('cinemas');
+  box.replaceChildren();
+  if (!list.length) { box.append(el('p', 'sources-empty', paribuView ? 'Henüz Paribu Cineverse salonunda plan yok.' : 'Henüz sinema verisi yok.')); return; }
+  const max = Math.max(...list.map(c => c.plans || c.matches));
+  list.slice(0, 15).forEach(c => {
+    const row = el('div', 'src-row cin-row');
+    const bar = el('span', 'src-bar');
+    bar.style.width = `${Math.max(4, ((c.plans || c.matches) / max) * 100)}%`;
+    row.append(el('span', 'src-name', c.name), el('span', 'src-track'), el('span', 'src-count', `${fmt(c.plans)} · ${fmt(c.matches)} · ${fmt(c.met)}`));
+    row.children[1].append(bar);
+    box.append(row);
+  });
+}
+
+// ── CGV Mars için tek sayfalık özet ──
+function buildReport(s) {
+  const T = s.totals, R = s.ratios, S = s.series, P = s.paribu || { venues: 0, plans: 0, matches: 0, met: 0 };
+  const share = (a, b) => (b ? pct(a / b) : '—');
+  const date = new Date(s.generatedAt).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const rep = $('report');
+  rep.replaceChildren();
+
+  const head = el('header', 'rep-head');
+  const brand = el('div', 'rep-brand');
+  const logo = el('img'); logo.src = '/assets/fiyomo-mark.svg'; logo.alt = ''; logo.width = 40; logo.height = 40;
+  brand.append(logo, el('div', null));
+  brand.lastChild.append(el('strong', null, 'FIYOMO'), el('span', null, 'İstanbul pilotu · CGV Mars için özet'));
+  head.append(brand, el('span', 'rep-date', `${date} itibarıyla`));
+  rep.append(head);
+  rep.append(el('p', 'rep-lead', 'FIYOMO, İstanbul\'da film arkadaşı bulma uygulaması. Kullanıcılar bir film ve salon için plan açar, eşleşir, sohbet eder ve sinemada buluşur. Sinemaya tek başına gitmeyecek kişileri salona getirir.'));
+
+  const kpiRow = (cls, items) => { const d = el('div', 'rep-kpis ' + cls); items.forEach(([l, v, sub]) => d.append(tile(l, v, sub, cls === 'big' ? 'hero' : ''))); return d; };
+  rep.append(kpiRow('big', [
+    ['Üye', fmt(T.users), S.users ? `Son 30 günde +${fmt(sum(S.users))}` : ''],
+    ['Aktif üye · 30 gün', fmt(s.active?.month), s.active ? `Son 7 gün ${fmt(s.active.week)}` : ''],
+    ['CGV Mars salonlarında plan', fmt(P.plans), `Tüm planların ${share(P.plans, T.plans)}`],
+    ['CGV Mars salonunda buluşan kişi', fmt(P.met * 2), `${fmt(P.met)} onaylı buluşma`]
+  ]));
+
+  rep.append(el('h3', null, 'Plandan salona'));
+  const funnel = el('div', 'rep-funnel');
+  [['Film planı', T.plans], ['İlgi', T.interests], ['Eşleşme', T.matches], ['Sohbet eden eşleşme', T.chattedMatches], ['Sinemada buluşma', T.metMatches]].forEach(([l, v], i) => {
+    const step = el('div', 'rep-step');
+    step.append(el('strong', null, fmt(v)), el('span', null, l));
+    if (i) funnel.append(el('span', 'rep-arrow', '→'));
+    funnel.append(step);
+  });
+  rep.append(funnel);
+
+  rep.append(kpiRow('', [
+    ['"FIYOMO olmasa gelmezdim"', T.surveys ? pct(R.wouldNotComeShare) : '—', T.surveys ? `${fmt(T.surveyNo)} / ${fmt(T.surveys)} buluşma sonrası cevap` : 'Henüz cevap yok'],
+    ['Tarihi geçen eşleşmeden buluşan', pct(R.metShare), `${fmt(T.metMatches)} / ${fmt(T.pastMatches)}`],
+    ['Tekrar buluşan kişi', fmt(T.repeatMeeters), 'En az iki kez sinemada buluşan']
+  ]));
+
+  const venues = (s.cinemas || []).filter(c => c.paribu && (c.plans || c.matches)).slice(0, 8);
+  const grid = el('div', 'rep-grid');
+  const left = el('div');
+  left.append(el('h3', null, 'En çok plan açılan CGV Mars salonları'));
+  if (venues.length) {
+    const t = el('table', 'rep-table');
+    const hr = el('tr'); ['Salon', 'Plan', 'Eşleşme', 'Buluşma'].forEach(h => hr.append(el('th', null, h))); t.append(hr);
+    venues.forEach(c => { const tr = el('tr'); tr.append(el('td', null, shortCinema(c.name)), el('td', null, fmt(c.plans)), el('td', null, fmt(c.matches)), el('td', null, fmt(c.met))); t.append(tr); });
+    left.append(t);
+  } else left.append(el('p', 'rep-note', 'Henüz CGV Mars salonunda plan yok.'));
+  const right = el('div');
+  right.append(el('h3', null, 'Son 30 gün'));
+  if (S.plans) right.append(barChart('Yeni film planı', S.days, S.plans));
+  grid.append(left, right);
+  rep.append(grid);
+
+  rep.append(el('p', 'rep-foot', 'Yöntem: Sayılar FIYOMO veritabanından otomatik alınır, kişisel veri içermez. "Sinemada buluşma": iki kullanıcının da uygulamada "Sinemaya geldim" dediği eşleşme. "Gelmezdim" oranı buluşma sonrası isteğe bağlı soruya verilen cevaplardır. CGV Mars salonları: Paribu Cineverse. · Mentorise Ltd · fiyomo.com · hello@mentorise.net'));
+}
+function openReport() {
+  if (!lastStats) return;
+  buildReport(lastStats);
+  document.body.classList.add('report-mode');
+  $('report').hidden = false;
+  $('reportBar').hidden = false;
+  window.scrollTo(0, 0);
+}
+function closeReport() {
+  document.body.classList.remove('report-mode');
+  $('report').hidden = true;
+  $('reportBar').hidden = true;
+}
+$('cgvBtn').addEventListener('click', openReport);
+$('reportBack').addEventListener('click', closeReport);
+$('reportPrint').addEventListener('click', () => window.print());
 
 // ── Sütun grafiği (tek seri, tek renk; üzerine gelince değer) ──
 const tip = $('tip');
@@ -221,6 +332,7 @@ function downloadCsv() {
   S.days.forEach((d, i) => rows.push([d, ...keys.map(k => S[k][i])].join(',')));
   rows.push('', 'toplamlar', ...Object.entries(T).map(([k, v]) => `${k},${v}`));
   if (lastStats.sources?.length) rows.push('', 'kaynak,yeni_uye', ...lastStats.sources.map(x => `${x.source},${x.count}`));
+  if (lastStats.cinemas?.length) rows.push('', 'sinema,cgv_mars,plan,eslesme,bulusma', ...lastStats.cinemas.map(c => `"${c.name.replace(/"/g, '""')}",${c.paribu ? 1 : 0},${c.plans},${c.matches},${c.met}`));
   const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
