@@ -73,6 +73,32 @@ export async function repeatMeeters(db, Timestamp) {
   return [...seen.values()].filter(n => n >= 2).length;
 }
 
+// CGV Mars salonları (Paribu Cineverse; eski adı Cinemaximum).
+export const isParibu = name => /paribu|cineverse|cinemaximum/i.test(String(name || ''));
+
+// Sinemaya göre plan, eşleşme ve "sinemada buluştu" sayıları. Yalnızca salon adı ve sayılar.
+export async function cinemaStats(db) {
+  const [plans, matches] = await Promise.all([
+    db.collection('movieDates').select('cinema').get(),
+    db.collection('matches').select('cinema', 'metAt').get()
+  ]);
+  const map = new Map();
+  const row = name => {
+    const key = String(name || '').trim() || 'Belirtilmemiş';
+    if (!map.has(key)) map.set(key, { name: key, paribu: isParibu(key), plans: 0, matches: 0, met: 0 });
+    return map.get(key);
+  };
+  plans.forEach(d => { row(d.get('cinema')).plans++; });
+  matches.forEach(d => { const r = row(d.get('cinema')); r.matches++; if (d.get('metAt')) r.met++; });
+  const cinemas = [...map.values()].sort((a, b) => b.plans - a.plans || b.matches - a.matches || a.name.localeCompare(b.name, 'tr'));
+  const paribu = cinemas.filter(c => c.paribu);
+  const add = (list, k) => list.reduce((s, c) => s + c[k], 0);
+  return {
+    cinemas,
+    paribu: { venues: paribu.filter(c => c.plans || c.matches).length, plans: add(paribu, 'plans'), matches: add(paribu, 'matches'), met: add(paribu, 'met') }
+  };
+}
+
 export async function buildStats({ db, auth, Timestamp, now = Date.now() }) {
   const starts = dayStarts(now);
   // Plan zamanları İstanbul yerel saatiyle "YYYY-MM-DDTHH:MM" biçiminde saklanır.
@@ -80,7 +106,7 @@ export async function buildStats({ db, auth, Timestamp, now = Date.now() }) {
   const [
     users, profiles, plans, upcomingPlans, interests, matches, chattedMatches, messages,
     reviews, likes, reports, pushDevices, referrals, metMatches, pastMatches,
-    surveys, surveyNo, sourceSignups, sources, repeat,
+    surveys, surveyNo, sourceSignups, sources, repeat, cinema,
     plansDaily, matchesDaily, reviewsDaily, referralsDaily
   ] = await Promise.all([
     auth ? authStats(auth, starts, now) : null,
@@ -105,6 +131,7 @@ export async function buildStats({ db, auth, Timestamp, now = Date.now() }) {
     count(db.collection('signupSources')),
     sourceCounts(db),
     repeatMeeters(db, Timestamp),
+    cinemaStats(db),
     dailyCounts(db, Timestamp, 'movieDates', starts),
     dailyCounts(db, Timestamp, 'matches', starts),
     dailyCounts(db, Timestamp, 'reviews', starts),
@@ -119,6 +146,8 @@ export async function buildStats({ db, auth, Timestamp, now = Date.now() }) {
       surveys, surveyNo, sourceSignups, repeatMeeters: repeat
     },
     sources,
+    cinemas: cinema.cinemas.slice(0, 40),
+    paribu: cinema.paribu,
     active: users ? { day: users.active1, week: users.active7, month: users.active30 } : null,
     ratios: {
       interestsPerPlan: ratio(interests, plans),
