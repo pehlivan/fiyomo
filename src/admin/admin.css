@@ -68,7 +68,6 @@ h2{font-size:18px;letter-spacing:-.4px;margin:0 0 12px;color:var(--midnight)}
 .src-count{text-align:right;font-weight:700;color:#1A1A2E}
 /* Sinemalar */
 .cin-row{grid-template-columns:minmax(140px,260px) 1fr 90px}
-.src-bar.other{background:#c9bcc4}
 
 /* CGV Mars özeti (ekranda A4 önizleme, yazdırınca tek sayfa) */
 body.report-mode .top,body.report-mode .wrap{display:none}
@@ -109,4 +108,9 @@ body.report-mode .top,body.report-mode .wrap{display:none}
   body.report-mode .report-bar,.tip{display:none !important}
   .report{margin:0;box-shadow:none;border-radius:0;width:210mm;height:297mm;min-height:0;overflow:hidden}
   .report *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-}
+}.chain-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.chips{display:inline-flex;gap:6px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px}
+.chip{border:0;background:none;border-radius:999px;padding:7px 14px;font:700 12px 'Poppins',sans-serif;color:var(--muted);cursor:pointer}
+.chip.active{background:var(--midnight);color:#fff}
+#paribuKpis{margin-bottom:12px}
+#paribuKpis[hidden]{display:none}

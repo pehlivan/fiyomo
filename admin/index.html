@@ -18,7 +18,6 @@
   <div class="top-actions">
     <span class="updated" id="updated"></span>
     <button class="btn ghost" id="csvBtn" type="button" hidden>CSV indir</button>
-    <button class="btn ghost" id="cgvBtn" type="button" hidden>CGV özeti</button>
     <button class="btn" id="refreshBtn" type="button" hidden>Yenile</button>
   </div>
 </header>
@@ -52,8 +51,15 @@
 
     <section>
       <h2>Sinemalar</h2>
-      <p class="lead">Planların açıldığı salonlar. ★ işaretli olanlar CGV Mars (Paribu Cineverse) salonu. Sayılar: plan · eşleşme · sinemada buluşma.</p>
-      <div class="kpis ratios" id="paribuKpis"></div>
+      <p class="lead">Planların açıldığı salonlar. Sayılar: plan · eşleşme · sinemada buluşma.</p>
+      <div class="chain-bar">
+        <div class="chips" role="group" aria-label="Sinema zinciri">
+          <button class="chip active" type="button" data-chain="all" aria-pressed="true">Tüm sinemalar</button>
+          <button class="chip" type="button" data-chain="paribu" aria-pressed="false">Paribu Cineverse</button>
+        </div>
+        <button class="btn" id="cgvBtn" type="button" hidden>Özet sayfasını aç</button>
+      </div>
+      <div class="kpis ratios" id="paribuKpis" hidden></div>
       <div class="sources" id="cinemas"></div>
     </section>
 

@@ -71,7 +71,6 @@ function render(s) {
   $('dash').hidden = false;
   $('refreshBtn').hidden = false;
   $('csvBtn').hidden = false;
-  $('cgvBtn').hidden = false;
   renderCinemas(s);
   $('updated').textContent = 'Güncellendi: ' + new Date(s.generatedAt).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const T = s.totals, S = s.series;
@@ -132,26 +131,35 @@ function render(s) {
   renderTable(S, defs.filter(([k]) => S[k]));
 }
 
-// ── Sinemalar: CGV Mars (Paribu Cineverse) payı ve salon listesi ──
+// ── Sinemalar: varsayılan tarafsız liste; "Paribu Cineverse" düğmesiyle zincire özel görünüm ──
 const shortCinema = n => String(n).replace(/^Paribu Cineverse\s+/i, '');
+let chain = 'all';
+document.querySelectorAll('[data-chain]').forEach(b => b.addEventListener('click', () => {
+  chain = b.dataset.chain;
+  document.querySelectorAll('[data-chain]').forEach(x => { x.classList.toggle('active', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+  if (lastStats) renderCinemas(lastStats);
+}));
 function renderCinemas(s) {
   const P = s.paribu || { venues: 0, plans: 0, matches: 0, met: 0 }, T = s.totals;
   const share = (a, b) => (b ? pct(a / b) : '—');
-  $('paribuKpis').replaceChildren(
-    tile('CGV Mars salonlarında plan', fmt(P.plans), `Tüm planların ${share(P.plans, T.plans)} · ${fmt(P.venues)} salon`),
-    tile('CGV Mars salonlarında eşleşme', fmt(P.matches), `Tüm eşleşmelerin ${share(P.matches, T.matches)}`),
-    tile('CGV Mars salonunda buluşan kişi', fmt(P.met * 2), `${fmt(P.met)} buluşma × 2 kişi`)
+  const paribuView = chain === 'paribu';
+  $('paribuKpis').hidden = !paribuView;
+  $('cgvBtn').hidden = !paribuView;
+  if (paribuView) $('paribuKpis').replaceChildren(
+    tile('Paribu Cineverse salonlarında plan', fmt(P.plans), `Tüm planların ${share(P.plans, T.plans)} · ${fmt(P.venues)} salon`),
+    tile('Paribu Cineverse salonlarında eşleşme', fmt(P.matches), `Tüm eşleşmelerin ${share(P.matches, T.matches)}`),
+    tile('Paribu Cineverse salonunda buluşan kişi', fmt(P.met * 2), `${fmt(P.met)} buluşma × 2 kişi`)
   );
-  const list = (s.cinemas || []).filter(c => c.plans || c.matches);
+  const list = (s.cinemas || []).filter(c => (c.plans || c.matches) && (!paribuView || c.paribu));
   const box = $('cinemas');
   box.replaceChildren();
-  if (!list.length) { box.append(el('p', 'sources-empty', 'Henüz sinema verisi yok.')); return; }
+  if (!list.length) { box.append(el('p', 'sources-empty', paribuView ? 'Henüz Paribu Cineverse salonunda plan yok.' : 'Henüz sinema verisi yok.')); return; }
   const max = Math.max(...list.map(c => c.plans || c.matches));
   list.slice(0, 15).forEach(c => {
     const row = el('div', 'src-row cin-row');
-    const bar = el('span', 'src-bar' + (c.paribu ? '' : ' other'));
+    const bar = el('span', 'src-bar');
     bar.style.width = `${Math.max(4, ((c.plans || c.matches) / max) * 100)}%`;
-    row.append(el('span', 'src-name', (c.paribu ? '★ ' : '') + c.name), el('span', 'src-track'), el('span', 'src-count', `${fmt(c.plans)} · ${fmt(c.matches)} · ${fmt(c.met)}`));
+    row.append(el('span', 'src-name', c.name), el('span', 'src-track'), el('span', 'src-count', `${fmt(c.plans)} · ${fmt(c.matches)} · ${fmt(c.met)}`));
     row.children[1].append(bar);
     box.append(row);
   });
