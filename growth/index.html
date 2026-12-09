@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>FIYOMO · Growth Engine</title>
+<meta name="theme-color" content="#1A1A2E">
+<link rel="icon" type="image/svg+xml" href="/assets/fiyomo-mark.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/src/growth/growth.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/admin/"><img src="/assets/fiyomo-mark.svg" alt="" width="34" height="34"><span>FIYOMO</span><em>Growth</em></a>
+  <nav class="tabs" id="tabs" hidden>
+    <button type="button" data-view="list" class="active">İçerikler</button>
+    <button type="button" data-view="review">Onay bekleyenler <b id="reviewCount">0</b></button>
+    <button type="button" data-view="calendar">Takvim</button>
+  </nav>
+  <div class="top-actions">
+    <button class="btn" id="newBtn" type="button" hidden>+ Yeni içerik</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="state" id="state">Yükleniyor…</div>
+
+  <div id="dash" hidden>
+    <p class="phase-note"><strong>Faz 1:</strong> Bu panel dışarıya hiçbir şey yayınlamaz. Instagram, TikTok ve YouTube yayını Faz 3'te gelecek; hiçbir içerik senin onayın olmadan yayınlanmayacak.</p>
+    <div class="kpis" id="kpis"></div>
+
+    <section id="listView">
+      <div class="filters">
+        <input type="search" id="fSearch" placeholder="Başlık veya metinde ara">
+        <select id="fStatus" aria-label="Durum"></select>
+        <select id="fLang" aria-label="Dil"></select>
+        <select id="fPlatform" aria-label="Platform"></select>
+      </div>
+      <div class="cards" id="cards"></div>
+    </section>
+
+    <section id="calendarView" hidden>
+      <div class="cal-head">
+        <button class="btn light" id="calPrev" type="button" aria-label="Önceki ay">‹</button>
+        <h2 id="calTitle"></h2>
+        <button class="btn light" id="calNext" type="button" aria-label="Sonraki ay">›</button>
+      </div>
+      <p class="lead">Takvime alınmış içerikler (İstanbul saati). Onaylanmış ama takvime alınmamış içerikler sağdaki listede.</p>
+      <div class="cal-layout">
+        <div class="cal-grid" id="calGrid"></div>
+        <aside class="cal-side"><h3>Takvim bekleyen onaylılar</h3><div id="calUnscheduled"></div></aside>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- İçerik düzenleyici -->
+<div class="modalback" id="editModal"><form class="modal wide" id="editForm" novalidate>
+  <button class="close" type="button" data-close aria-label="Kapat">×</button>
+  <div class="eyebrow" id="editEyebrow">YENİ İÇERİK</div>
+  <h2 id="editTitle">İçerik oluştur</h2>
+  <p class="warn-line" id="editWarn" hidden>Bu içerik onaylı. Yayınlanacak bir alanı değiştirirsen onay düşer ve içerik taslağa döner.</p>
+  <div class="grid2">
+    <label class="span2">Başlık (iç kullanım)<input name="title" maxlength="120" required></label>
+    <label>Dil<select name="language"></select></label>
+    <label>Tür<select name="kind"></select></label>
+    <label>Pazarlama amacı<select name="goal"></select></label>
+    <label>Çevirisi olduğu içerik<select name="translationOf"></select></label>
+    <fieldset class="span2"><legend>Platformlar</legend><div class="checks" id="platformChecks"></div></fieldset>
+    <label class="span2">Metin (caption) <span class="counter" id="captionCount">0 / 2200</span><textarea name="caption" rows="6" maxlength="2200"></textarea></label>
+    <label class="span2">Hashtag'ler (boşluk veya virgülle)<input name="hashtags" placeholder="#fiyomo #istanbul"></label>
+    <label class="span2">Medya bağlantıları (her satıra bir https adresi)<textarea name="mediaUrls" rows="2" placeholder="https://…"></textarea></label>
+    <label class="span2">İç not (yayınlanmaz, onayı etkilemez)<textarea name="notes" rows="2" maxlength="1000"></textarea></label>
+  </div>
+  <p class="form-msg" id="editMsg" role="status"></p>
+  <div class="actions"><button class="btn" type="submit" id="editSave">Kaydet</button><button class="btn light" type="button" data-close>Vazgeç</button></div>
+</form></div>
+
+<!-- İçerik ayrıntısı -->
+<div class="modalback" id="detailModal"><div class="modal wide" id="detail"></div></div>
+
+<!-- Onay penceresi -->
+<div class="modalback" id="approveModal"><div class="modal">
+  <button class="close" type="button" data-close aria-label="Kapat">×</button>
+  <div class="eyebrow ok">ONAY</div>
+  <h2>Bu içeriği onaylıyor musun?</h2>
+  <p class="lead">Onay yalnızca aşağıdaki <strong>bu sürüm</strong> için geçerlidir. Sonradan tek harf değişirse onay otomatik olarak düşer.</p>
+  <div class="approve-preview" id="approvePreview"></div>
+  <label class="check-line"><input type="checkbox" id="approveCheck"> <span id="approveCheckText">Bu sürümü okudum ve onaylıyorum.</span></label>
+  <label>Not (isteğe bağlı)<input id="approveNote" maxlength="500"></label>
+  <p class="form-msg" id="approveMsg" role="status"></p>
+  <div class="actions"><button class="btn ok" type="button" id="approveSubmit" disabled>Onayla</button><button class="btn light" type="button" data-close>Vazgeç</button></div>
+</div></div>
+
+<!-- Reddetme ve takvim pencereleri -->
+<div class="modalback" id="rejectModal"><div class="modal">
+  <button class="close" type="button" data-close aria-label="Kapat">×</button>
+  <div class="eyebrow bad">REDDET</div>
+  <h2>Neden reddediyorsun?</h2>
+  <label>Gerekçe (zorunlu)<textarea id="rejectNote" rows="3" maxlength="500"></textarea></label>
+  <p class="form-msg" id="rejectMsg" role="status"></p>
+  <div class="actions"><button class="btn bad" type="button" id="rejectSubmit">Reddet</button><button class="btn light" type="button" data-close>Vazgeç</button></div>
+</div></div>
+<div class="modalback" id="scheduleModal"><div class="modal">
+  <button class="close" type="button" data-close aria-label="Kapat">×</button>
+  <div class="eyebrow">TAKVİM</div>
+  <h2>Ne zaman yayınlansın?</h2>
+  <p class="lead">Faz 1'de bu yalnızca planlamadır; otomatik yayın Faz 3'te gelecek.</p>
+  <label>Tarih ve saat (İstanbul)<input type="datetime-local" id="scheduleAt"></label>
+  <p class="form-msg" id="scheduleMsg" role="status"></p>
+  <div class="actions"><button class="btn" type="button" id="scheduleSubmit">Takvime al</button><button class="btn light" type="button" data-close>Vazgeç</button></div>
+</div></div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+<script type="module" src="/src/growth/growth.js"></script>
+</body>
+</html>
