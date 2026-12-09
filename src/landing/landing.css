@@ -247,3 +247,124 @@ a { color: inherit; }
 .invite-note{display:inline-flex;align-items:center;gap:8px;margin:0 0 16px;padding:7px 14px 7px 10px;border-radius:999px;background:#FF5C5C1f;color:#FF5C5C;font-size:13px;font-weight:700}
 .invite-note[hidden]{display:none}
 .invite-note svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+/* ═════════ Sinema salonu teması (yalnızca ana sayfa: body.home) ═════════
+   Kadife bordo zemin, sıcak amber ışık, kırmızı koltuk tonları. Yasal sayfalar etkilenmez. */
+.home {
+  --velvet: #12070a;
+  --velvet-2: #1b0a0f;
+  --velvet-3: #26101a;
+  --seat: #c8202f;
+  --seat-2: #ef3b47;
+  --amber: #ffb45e;
+  --screen: #fbeee3;
+  --dim: rgba(251, 238, 227, .66);
+  --card: rgba(255, 236, 222, .045);
+  --card-line: rgba(255, 214, 190, .11);
+  background: var(--velvet);
+  color: var(--screen);
+}
+.home .btn { background: linear-gradient(135deg, var(--seat-2), var(--seat)); box-shadow: 0 14px 34px rgba(200, 32, 47, .45), inset 0 1px 0 rgba(255,255,255,.18); }
+.home .btn:hover { background: linear-gradient(135deg, #ff4c57, #d42634); box-shadow: 0 18px 40px rgba(239, 59, 71, .5); }
+.home .btn-ghost { background: rgba(255, 236, 222, .06); box-shadow: inset 0 0 0 1.5px rgba(255, 214, 190, .28); backdrop-filter: blur(6px); }
+.home .btn-ghost:hover { background: rgba(255, 236, 222, .12); }
+.home .btn-small { box-shadow: none; }
+.home .nav { background: rgba(18, 7, 10, .72); border-bottom-color: rgba(255, 214, 190, .08); }
+.home .nav-links a { color: var(--dim); }
+
+/* Hero */
+.salon-hero { background: var(--velvet); padding: 0; min-height: min(86vh, 760px); display: flex; align-items: center; isolation: isolate; }
+.salon-photo { position: absolute; z-index: -2; top: 0; right: 0; height: 100%; width: 72%; object-fit: cover; object-position: 50% 62%; }
+.salon-shade { position: absolute; z-index: -1; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(90deg, var(--velvet) 26%, rgba(18,7,10,.86) 40%, rgba(18,7,10,.18) 62%, rgba(18,7,10,.05) 80%),
+    linear-gradient(0deg, var(--velvet) 0%, rgba(18,7,10,0) 26%),
+    linear-gradient(180deg, rgba(18,7,10,.7) 0%, rgba(18,7,10,0) 22%),
+    radial-gradient(520px 300px at 66% 18%, rgba(255, 170, 90, .16), transparent 70%); }
+.salon-copy { position: relative; padding: 110px 0 120px; }
+.salon-copy > * { max-width: 560px; }
+.salon-copy > h1 { max-width: 660px; }
+.marquee-tag { display: inline-flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--amber); }
+.marquee-tag i { width: 28px; height: 2px; background: linear-gradient(90deg, transparent, var(--amber)); border-radius: 2px; }
+.salon-hero h1 { font-size: clamp(42px, 5.2vw, 74px); letter-spacing: -2.6px; line-height: 1; margin: 20px 0 22px; text-shadow: 0 8px 40px rgba(0,0,0,.5); }
+.salon-hero h1 em { display: block; color: transparent; background: linear-gradient(100deg, #ff6b5e 0%, var(--seat-2) 45%, var(--amber) 110%); -webkit-background-clip: text; background-clip: text; }
+.salon-hero .lead { color: var(--dim); }
+.salon-hero .fineprint { color: rgba(251, 238, 227, .45); }
+
+/* Facts: sinema tabelası ışıkları */
+.home .facts { position: relative; background: linear-gradient(180deg, var(--velvet-2), var(--velvet)); border-bottom: 1px solid var(--card-line); border-top: 1px solid var(--card-line); }
+.home .facts::before { content: ''; position: absolute; left: 0; right: 0; top: -1px; height: 6px;
+  background: radial-gradient(circle, #ffd48a 0 2px, rgba(255, 190, 110, .35) 3px, transparent 4px) 0 50% / 26px 6px repeat-x; opacity: .85; }
+.home .facts-grid div { border-color: var(--card-line); }
+.home .facts-grid strong { color: var(--amber); text-shadow: 0 0 22px rgba(255, 180, 94, .35); }
+.home .facts-grid span { color: var(--dim); }
+
+/* Bölümler */
+.home .section { position: relative; }
+.home .section-alt { background: var(--velvet-2); }
+.home .section h2 { color: var(--screen); }
+.home .section-lead { color: var(--dim); }
+.home .kicker { color: var(--seat-2); }
+.home .kicker.light { color: var(--amber); }
+#nasil { background: radial-gradient(700px 420px at 85% 40%, rgba(200, 32, 47, .16), transparent 70%), var(--velvet); }
+.how-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 50px; align-items: center; }
+.how-grid .hero-visual { height: 540px; }
+
+/* Adımlar: bilet koçanı */
+.steps.tickets { grid-template-columns: 1fr; gap: 14px; margin-top: 34px; }
+.steps.tickets li { position: relative; display: grid; grid-template-columns: 64px 1fr; gap: 18px; align-items: center; padding: 22px 26px 22px 20px;
+  background: linear-gradient(90deg, rgba(200, 32, 47, .16), var(--card) 34%); border: 1px solid var(--card-line); border-radius: 18px; box-shadow: none;
+  -webkit-mask: radial-gradient(circle 11px at 84px 0, transparent 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 11px at 84px 100%, transparent 98%, #000) bottom / 100% 51% no-repeat;
+          mask: radial-gradient(circle 11px at 84px 0, transparent 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 11px at 84px 100%, transparent 98%, #000) bottom / 100% 51% no-repeat; }
+.steps.tickets li::after { content: ''; position: absolute; left: 84px; top: 14px; bottom: 14px; border-left: 2px dashed rgba(255, 214, 190, .2); }
+.steps.tickets .step-no { width: 48px; height: 48px; border-radius: 14px; background: linear-gradient(135deg, var(--seat-2), var(--seat)); color: #fff; box-shadow: 0 10px 24px rgba(200, 32, 47, .4); }
+.steps.tickets h3 { margin: 0 0 4px; color: var(--screen); font-size: 18px; }
+.steps.tickets p { color: var(--dim); font-size: 14.5px; }
+
+/* Özellik kartları */
+.home .feature { background: var(--card); border-color: var(--card-line); }
+.home .feature:hover { box-shadow: 0 26px 60px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 180, 94, .18); }
+.home .feature h3 { color: var(--screen); }
+.home .feature p { color: var(--dim); }
+.home .f-icon { color: var(--amber); background: rgba(255, 180, 94, .08); border-color: rgba(255, 180, 94, .2); box-shadow: none; }
+.home .feature:hover .f-icon { color: #fff; background: linear-gradient(135deg, var(--seat-2), var(--seat)); }
+.home .status.now { background: rgba(255, 180, 94, .12); color: var(--amber); }
+
+/* Güvenlik */
+#guvenlik { background: radial-gradient(600px 380px at 12% 30%, rgba(255, 170, 90, .08), transparent 70%), var(--velvet); }
+.home .checks li { background: var(--card); border-color: var(--card-line); color: var(--dim); }
+.home .checks li strong { color: var(--screen); }
+.home .checks li::before { background: linear-gradient(135deg, var(--seat-2), var(--seat)); }
+
+/* Vizyon */
+.home .vision { background: linear-gradient(180deg, var(--velvet), var(--velvet-3)); }
+.home .chip { border-color: var(--card-line); color: var(--dim); }
+.home .chip.on { background: linear-gradient(135deg, var(--seat-2), var(--seat)); border-color: transparent; color: #fff; }
+
+/* Kapanış: salon fotoğrafı */
+.salon-final { padding: 0; }
+.salon-final .final-box { position: relative; overflow: hidden; width: 100%; max-width: none; border-radius: 0; padding: 150px 6% 160px; box-shadow: none;
+  background: radial-gradient(ellipse at 50% 120%, rgba(18,7,10,0) 0%, rgba(18,7,10,.55) 55%, var(--velvet) 100%), linear-gradient(180deg, var(--velvet-3) 0%, rgba(18,7,10,.55) 30%, rgba(18,7,10,.7) 100%), url('/assets/salon-koltuklar.webp') center 62% / cover no-repeat; }
+.salon-final .final-box h2 { font-size: clamp(36px, 5vw, 60px); color: var(--screen); text-shadow: 0 8px 36px rgba(0,0,0,.6); }
+.salon-final .final-box p { color: var(--dim); }
+.salon-final .final-box .btn { background: linear-gradient(135deg, var(--seat-2), var(--seat)); box-shadow: 0 14px 34px rgba(200, 32, 47, .5); }
+
+.home .footer { background: #0c0507; border-top: 1px solid var(--card-line); }
+
+@media (max-width: 900px) {
+  .salon-hero { min-height: 0; display: block; }
+  .salon-photo { position: relative; width: 100%; height: 56vw; max-height: 420px; object-position: 50% 60%; }
+  .salon-shade { background: linear-gradient(0deg, var(--velvet) 0%, rgba(18,7,10,0) 30%) top / 100% min(56vw, 420px) no-repeat, linear-gradient(180deg, rgba(18,7,10,.65), rgba(18,7,10,0) 30%) top / 100% min(56vw, 420px) no-repeat; }
+  .salon-copy { padding: 0 0 70px; margin-top: -40px; }
+  .how-grid { grid-template-columns: 1fr; gap: 20px; }
+  .how-grid .hero-visual { height: 520px; max-width: 420px; width: 100%; margin: 0 auto; }
+}
+@media (max-width: 640px) {
+  .salon-hero h1 { letter-spacing: -2px; }
+  .steps.tickets li { grid-template-columns: 52px 1fr; padding: 18px 18px 18px 14px; gap: 16px;
+    -webkit-mask: radial-gradient(circle 10px at 70px 0, transparent 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 10px at 70px 100%, transparent 98%, #000) bottom / 100% 51% no-repeat;
+            mask: radial-gradient(circle 10px at 70px 0, transparent 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 10px at 70px 100%, transparent 98%, #000) bottom / 100% 51% no-repeat; }
+  .steps.tickets li::after { left: 70px; }
+  .steps.tickets .step-no { width: 42px; height: 42px; }
+  .how-grid .hero-visual { height: 480px; }
+  .salon-final .final-box { padding: 110px 6% 120px; }
+}
