@@ -4,7 +4,7 @@ import { getFirestore, doc, getDoc, setDoc, serverTimestamp, collection, addDoc,
 import {
   getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
   createUserWithEmailAndPassword, signInWithEmailAndPassword,
-  updateProfile, onAuthStateChanged, signOut, sendEmailVerification, reload
+  updateProfile, onAuthStateChanged, signOut, sendEmailVerification, reload, sendPasswordResetEmail
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import { getMessaging, getToken, deleteToken, isSupported as messagingSupported } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-messaging.js';
 
@@ -59,6 +59,7 @@ function setMode(mode) {
   authSubmit.textContent = signup ? 'Hesap oluştur' : 'Giriş yap';
   document.getElementById('emailSuggest').hidden = true;
   document.getElementById('emailFix').hidden = true;
+  document.getElementById('forgotPassword').hidden = signup;
   setMessage('');
 }
 function friendlyError(error) {
@@ -66,7 +67,7 @@ function friendlyError(error) {
     'auth/email-already-in-use': 'Bu e-posta zaten kayıtlı. Lütfen giriş yap.',
     'auth/invalid-email': 'Lütfen geçerli bir e-posta adresi gir.',
     'auth/weak-password': 'Lütfen daha güçlü bir şifre seç (en az 6 karakter).',
-    'auth/invalid-credential': 'E-posta veya şifre hatalı.',
+    'auth/invalid-credential': 'E-posta veya şifre hatalı. Şifreni unuttuysan "Şifremi unuttum"a bas.',
     'auth/user-not-found': 'Bu e-postayla kayıtlı bir hesap bulunamadı.',
     'auth/wrong-password': 'Şifre hatalı.',
     'auth/popup-closed-by-user': 'Google giriş penceresi tamamlanmadan kapatıldı.',
@@ -549,6 +550,45 @@ function renderEmailHelp({ onBlur = false } = {}) {
   }
   return fix;
 }
+// ───────── Şifremi unuttum ─────────
+// Firebase'in hazır sıfırlama e-postası (Türkçe). Hesabın olup olmadığı söylenmez (e-posta taraması önlenir).
+let resetLastSent = 0;
+document.getElementById('forgotPassword').addEventListener('click', async e => {
+  const b = e.currentTarget;
+  const email = authEmail.value.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    setMessage('Önce e-posta adresini yaz, sonra "Şifremi unuttum"a bas.', 'error');
+    authEmail.focus();
+    return;
+  }
+  const fix = domainTypoFix(splitEmail(email)?.domain);
+  if (fix) { renderEmailHelp({ onBlur: true }); setMessage('E-posta adresini kontrol et.', 'error'); return; }
+  const wait = resetLastSent + 60000 - Date.now();
+  if (wait > 0) { setMessage(`Yeni bağlantı için ${Math.ceil(wait / 1000)} saniye bekle.`, 'error'); return; }
+  b.disabled = true;
+  setMessage('Gönderiliyor…');
+  try {
+    try { await sendPasswordResetEmail(auth, email, { url: `${location.origin}/app/` }); }
+    catch (error) {
+      if (error?.code !== 'auth/unauthorized-continue-uri' && error?.code !== 'auth/invalid-continue-uri') throw error;
+      await sendPasswordResetEmail(auth, email);
+    }
+    resetLastSent = Date.now();
+    setMessage(`Bu adresle bir hesap varsa şifre sıfırlama bağlantısını ${email} adresine gönderdik. Gelen kutunu ve Spam klasörünü kontrol et. Google ile kaydolduysan "Google ile devam et"i kullan.`, 'success');
+  } catch (error) {
+    console.warn('Password reset failed:', error?.code || error);
+    if (error?.code === 'auth/user-not-found') {
+      // E-posta taraması koruması kapalıysa bile hesabın varlığını belli etme.
+      resetLastSent = Date.now();
+      setMessage(`Bu adresle bir hesap varsa şifre sıfırlama bağlantısını ${email} adresine gönderdik. Gelen kutunu ve Spam klasörünü kontrol et.`, 'success');
+    } else {
+      setMessage(error?.code === 'auth/too-many-requests' ? 'Çok sık deneme yapıldı. Birkaç dakika sonra tekrar dene.' : friendlyError(error), 'error');
+    }
+  } finally {
+    b.disabled = false;
+  }
+});
+
 authEmail.addEventListener('input', () => renderEmailHelp());
 authEmail.addEventListener('blur', () => renderEmailHelp({ onBlur: true }));
 authEmail.addEventListener('focus', () => renderEmailHelp());

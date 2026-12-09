@@ -556,7 +556,7 @@
 .auth-tabs{display:flex;gap:8px;margin:0 0 16px}
 .auth-tabs button{flex:1;border:1px solid #e9ddd5;background:white;border-radius:9px;padding:9px;font-size:11px;font-weight:700;color:#776d77}
 .auth-tabs button.active{background:var(--midnight);color:white;border-color:var(--midnight)}
-.auth-message{font-size:10px!important;line-height:1.5;margin:10px 0 0!important;min-height:16px}
+.auth-message{font-size:12px!important;line-height:1.5;margin:10px 0 0!important;min-height:16px}
 .auth-message.error{color:#b33b3b!important}.auth-message.success{color:#28734d!important}
 .auth-signout{width:100%;border:1px solid #e9ddd5;background:white;color:#655b65;border-radius:10px;padding:10px;font-size:11px;font-weight:700;margin-top:10px}
 .auth-hidden{display:none!important}
@@ -1019,3 +1019,7 @@
 .email-suggest button:hover,.email-suggest button:active{border-color:#FF5C5C;color:#FF5C5C}
 .email-fix{margin:8px 0 0;font-size:13px;color:#5b4a3a;background:#fff3e6;border:1px solid #ffd9b0;border-radius:12px;padding:8px 10px}
 .email-fix button{border:0;background:none;padding:0;font:700 13px Poppins,sans-serif;color:#FF5C5C;text-decoration:underline;cursor:pointer}
+/* Şifremi unuttum */
+.forgot-link{display:block;margin:6px 0 0 auto;border:0;background:none;padding:2px 0;font:600 12.5px Poppins,sans-serif;color:#FF5C5C;cursor:pointer}
+.forgot-link[hidden]{display:none}
+.forgot-link:disabled{opacity:.5;cursor:default}
