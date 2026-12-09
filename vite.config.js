@@ -12,7 +12,8 @@ export default defineConfig({
         app: resolve(import.meta.dirname, 'app/index.html'),
   gizlilik: resolve(import.meta.dirname, 'gizlilik/index.html'),
   kosullar: resolve(import.meta.dirname, 'kosullar/index.html'),
-  admin: resolve(import.meta.dirname, 'admin/index.html')
+  admin: resolve(import.meta.dirname, 'admin/index.html'),
+  growth: resolve(import.meta.dirname, 'growth/index.html')
       }
     }
   }
