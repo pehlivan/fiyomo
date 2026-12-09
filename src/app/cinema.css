@@ -1,0 +1,94 @@
+/* ═════════ Sinema salonu teması (uygulama) ═════════
+   app.css'in üstüne biner. Çerçeve (zemin, üst bar, giriş bandı, filtreler, alt bar)
+   karanlık salon havasında; içerik panelleri ve pencereler okunurluk için aydınlık kalır,
+   karanlık salondaki perde gibi. Kaldırmak için index.html'deki <link> silinir. */
+:root {
+  --velvet: #12070a;
+  --velvet-2: #1b0a0f;
+  --seat: #c8202f;
+  --seat-2: #ef3b47;
+  --amber: #ffb45e;
+  --screen: #fbeee3;
+  --dim: rgba(251, 238, 227, .64);
+  --glass: rgba(255, 236, 222, .06);
+  --glass-line: rgba(255, 214, 190, .13);
+}
+body {
+  background:
+    radial-gradient(900px 520px at 85% -10%, rgba(200, 32, 47, .22), transparent 70%),
+    radial-gradient(700px 480px at 0% 30%, rgba(255, 160, 80, .07), transparent 70%),
+    var(--velvet);
+  background-attachment: fixed;
+}
+
+/* Üst bar */
+.topbar { background: rgba(18, 7, 10, .78); border-bottom: 1px solid var(--glass-line); }
+.brand { color: var(--screen); }
+.brand svg path[stroke="#1A1A2E"] { stroke: #2a0f15; }
+.brand small { color: rgba(255, 180, 94, .75); }
+.pilot-pill { background: rgba(200, 32, 47, .16); border-color: rgba(239, 59, 71, .35); color: #ff8a8f; }
+.pilot-pill i { background: var(--seat-2); box-shadow: 0 0 0 4px rgba(239, 59, 71, .2), 0 0 12px var(--seat-2); }
+.nav a { color: var(--dim); }
+.nav a:hover, .nav a.active { color: var(--screen); }
+.nav a.active { position: relative; }
+.nav a.active::after { content: ''; position: absolute; left: 0; right: 0; bottom: -8px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--seat-2), var(--amber)); }
+.location { background: var(--glass); border-color: var(--glass-line); color: var(--screen); }
+.install-btn { background: linear-gradient(135deg, #ffc979, var(--amber)); }
+
+/* Giriş bandı: salon fotoğrafı */
+.intro {
+  min-height: 300px;
+  padding: 44px 44px;
+  border: 1px solid var(--glass-line);
+  background:
+    linear-gradient(90deg, rgba(18, 7, 10, .97) 0%, rgba(18, 7, 10, .9) 34%, rgba(18, 7, 10, .35) 62%, rgba(18, 7, 10, .55) 100%),
+    linear-gradient(0deg, rgba(18, 7, 10, .6), transparent 45%),
+    url('/assets/salon-koltuklar.webp') 62% 62% / cover no-repeat,
+    var(--velvet);
+  box-shadow: 0 30px 70px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+.intro:after { content: none; }
+.intro .eyebrow { color: var(--amber); }
+.intro h1 { font-size: clamp(30px, 3.6vw, 50px); letter-spacing: -1.8px; text-shadow: 0 6px 30px rgba(0, 0, 0, .55); }
+.intro p { color: var(--dim); }
+.hero-stat { background: rgba(18, 7, 10, .5); border-color: var(--glass-line); backdrop-filter: blur(6px); }
+.hero-stat strong { color: var(--amber); }
+
+/* Düğmeler */
+.create { background: linear-gradient(135deg, var(--seat-2), var(--seat)); box-shadow: 0 12px 28px rgba(200, 32, 47, .45), inset 0 1px 0 rgba(255, 255, 255, .18); }
+.create:hover { box-shadow: 0 16px 34px rgba(239, 59, 71, .55); }
+.create.swipe-open { background: rgba(255, 236, 222, .1); color: var(--screen); border: 1px solid var(--glass-line); backdrop-filter: blur(8px); box-shadow: none; }
+.create.swipe-open:hover { background: rgba(255, 236, 222, .16); box-shadow: none; }
+.intro .create.swipe-open { background: rgba(18, 7, 10, .45); }
+
+/* Filtre çipleri */
+.filters .chip { background: var(--glass); border-color: var(--glass-line); color: var(--dim); }
+.filters .chip:hover { color: var(--screen); border-color: rgba(255, 214, 190, .28); }
+.filters .chip.active { background: linear-gradient(135deg, var(--seat-2), var(--seat)); border-color: transparent; color: #fff; box-shadow: 0 8px 20px rgba(200, 32, 47, .4); }
+.filters .chip .dot { background: var(--seat-2); }
+
+/* Paneller: karanlık salonda aydınlık perde */
+.panel { background: #fffaf5; border-color: rgba(255, 214, 190, .35); box-shadow: 0 24px 60px rgba(0, 0, 0, .45); }
+.panelhead h2 { color: #1d0b10; }
+.mchip.active { background: #1d0b10; color: var(--amber); border-color: #1d0b10; }
+.datehead .count { background: rgba(200, 32, 47, .1); color: var(--seat); }
+.bottomnote { background: linear-gradient(100deg, #fff0dc, #fff7ef); }
+
+/* Doğrulama bandı ve alt yazı */
+.verify-banner { background: linear-gradient(100deg, #2a0f15, var(--velvet-2)); border: 1px solid var(--glass-line); box-shadow: 0 14px 30px rgba(0, 0, 0, .4); }
+.footerhint { color: rgba(251, 238, 227, .4); }
+
+/* Pencerelerin arka planı: salon karanlığı */
+.modalback { background: rgba(12, 4, 7, .72); }
+
+@media (max-width: 900px) {
+  .intro { padding: 26px 22px; min-height: 0;
+    background:
+      linear-gradient(180deg, rgba(18, 7, 10, .25) 0%, rgba(18, 7, 10, 0) 12%, rgba(18, 7, 10, 0) 24%, rgba(18, 7, 10, .92) 40%, var(--velvet) 100%),
+      url('/assets/salon-koltuklar.webp') 50% 0 / auto 260px no-repeat, var(--velvet); }
+  .intro > div:first-child { padding-top: 170px; }
+  .mobilebar { background: rgba(18, 7, 10, .92) !important; border-top: 1px solid var(--glass-line) !important; backdrop-filter: blur(14px); }
+  .mobilebar a { color: rgba(251, 238, 227, .55); }
+  .mobilebar a.active { color: var(--screen); }
+  .mobilebar .plus { background: linear-gradient(135deg, var(--seat-2), var(--seat)); box-shadow: 0 8px 18px rgba(200, 32, 47, .5); }
+}

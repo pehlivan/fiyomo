@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>FIYOMO — Filme tek başına gitme · İstanbul</title>
 <meta name="description" content="FIYOMO, aynı filmi izlemek isteyen insanları buluşturur. Film planını paylaş, eşleş, sinemada buluş. İstanbul'da, ücretsiz.">
-<meta name="theme-color" content="#1A1A2E">
+<meta name="theme-color" content="#12070a">
 <meta property="og:type" content="website">
 <meta property="og:title" content="FIYOMO — Filme tek başına gitme">
 <meta property="og:description" content="Film planını paylaş, eşleş, sinemada buluş. İstanbul'da, ücretsiz.">
@@ -13,12 +13,13 @@
 <link rel="icon" type="image/svg+xml" href="/assets/fiyomo-mark.svg">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="preload" as="image" href="/assets/salon-koltuklar.webp" fetchpriority="high">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/src/landing/landing.css">
 </head>
-<body>
+<body class="home">
 
 <header class="nav" id="top">
   <a class="brand" href="/" aria-label="FIYOMO ana sayfa">
@@ -34,19 +35,56 @@
 </header>
 
 <main>
-  <!-- Hero -->
-  <section class="hero">
-    <div class="hero-glow" aria-hidden="true"></div>
-    <div class="wrap hero-grid">
-      <div class="hero-copy">
-        <p class="invite-note" id="inviteNote" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><circle cx="16.5" cy="8" r="3.2"/><path d="M2.5 20a5.5 5.5 0 0 1 11 0M12.5 15.2A5.5 5.5 0 0 1 22 19.5"/></svg>Bir arkadaşın seni FIYOMO'ya davet etti</p>
-        <h1>Filme <em>tek başına</em> gitme.</h1>
-        <p class="lead">İki biletin var ama yanında kimse yok mu? FIYOMO, aynı filmi aynı akşam izlemek isteyen insanları buluşturur. Planını paylaş, eşleş, sinemada buluş.</p>
-        <div class="hero-cta">
-          <a class="btn" href="/app/">Hemen başla <span aria-hidden="true">→</span></a>
-          <a class="btn btn-ghost" href="#nasil">Nasıl çalışır?</a>
-        </div>
-        <p class="fineprint">18 yaş ve üzeri · Kayıt ücretsiz · Google veya e-posta ile giriş</p>
+  <!-- Hero: salon fotoğrafı -->
+  <section class="hero salon-hero">
+    <img class="salon-photo" src="/assets/salon-koltuklar.webp" alt="Boş bir sinema salonunda yan yana iki kırmızı koltuk, aralarında patlamış mısır" width="1600" height="836" fetchpriority="high">
+    <div class="salon-shade" aria-hidden="true"></div>
+    <div class="wrap salon-copy">
+      <p class="invite-note" id="inviteNote" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><circle cx="16.5" cy="8" r="3.2"/><path d="M2.5 20a5.5 5.5 0 0 1 11 0M12.5 15.2A5.5 5.5 0 0 1 22 19.5"/></svg>Bir arkadaşın seni FIYOMO'ya davet etti</p>
+      <span class="marquee-tag"><i aria-hidden="true"></i>İstanbul · Film arkadaşını bul</span>
+      <h1>Yanındaki koltuk <em>boş kalmasın.</em></h1>
+      <p class="lead">İki biletin var ama yanında kimse yok mu? FIYOMO, aynı filmi aynı akşam izlemek isteyen insanları buluşturur. Planını paylaş, eşleş, sinemada buluş.</p>
+      <div class="hero-cta">
+        <a class="btn" href="/app/">Hemen başla <span aria-hidden="true">→</span></a>
+        <a class="btn btn-ghost" href="#nasil">Nasıl çalışır?</a>
+      </div>
+      <p class="fineprint">18 yaş ve üzeri · Kayıt ücretsiz · Google veya e-posta ile giriş</p>
+    </div>
+  </section>
+
+  <!-- Facts (only real, verifiable statements) -->
+  <section class="facts" aria-label="Kısaca FIYOMO">
+    <div class="wrap facts-grid">
+      <div><strong>29</strong><span>Paribu Cineverse salonu haritada</span></div>
+      <div><strong>2 yaka</strong><span>Anadolu ve Avrupa yakası</span></div>
+      <div><strong>Canlı</strong><span>İlanlar anında herkese görünür</span></div>
+      <div><strong>0 ₺</strong><span>Kayıt ve kullanım ücretsiz</span></div>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section class="section" id="nasil">
+    <div class="wrap how-grid">
+      <div>
+        <span class="kicker">Nasıl çalışır</span>
+        <h2>Üç adımda film arkadaşı.</h2>
+        <ol class="steps tickets">
+          <li>
+            <span class="step-no">1</span>
+            <div><h3>Planını paylaş</h3>
+            <p>Hangi film, hangi sinema, ne zaman? İki biletin mi var, patlamış mısırı paylaşmak mı istiyorsun? İlanını birkaç adımda oluştur.</p></div>
+          </li>
+          <li>
+            <span class="step-no">2</span>
+            <div><h3>İlgilenenleri gör</h3>
+            <p>Planına ilgi gösteren kişileri gör. Kiminle gideceğine yalnızca sen karar verirsin.</p></div>
+          </li>
+          <li>
+            <span class="step-no">3</span>
+            <div><h3>Eşleş ve buluş</h3>
+            <p>Kabul ettiğin anda eşleşirsiniz. Buluşma noktası belli: sinema salonu. Gerisi perde açılınca.</p></div>
+          </li>
+        </ol>
       </div>
 
       <div class="hero-visual" aria-label="FIYOMO uygulamasından bir görünüm">
@@ -77,41 +115,6 @@
           <span class="mt-text"><strong>Eşleştiniz!</strong><small>Ece ile Bilim kurgu gecesi</small></span>
         </div>
       </div>
-    </div>
-  </section>
-
-  <!-- Facts (only real, verifiable statements) -->
-  <section class="facts" aria-label="Kısaca FIYOMO">
-    <div class="wrap facts-grid">
-      <div><strong>29</strong><span>Paribu Cineverse salonu haritada</span></div>
-      <div><strong>2 yaka</strong><span>Anadolu ve Avrupa yakası</span></div>
-      <div><strong>Canlı</strong><span>İlanlar anında herkese görünür</span></div>
-      <div><strong>0 ₺</strong><span>Kayıt ve kullanım ücretsiz</span></div>
-    </div>
-  </section>
-
-  <!-- How it works -->
-  <section class="section" id="nasil">
-    <div class="wrap">
-      <span class="kicker">Nasıl çalışır</span>
-      <h2>Üç adımda film arkadaşı.</h2>
-      <ol class="steps">
-        <li>
-          <span class="step-no">1</span>
-          <h3>Planını paylaş</h3>
-          <p>Hangi film, hangi sinema, ne zaman? İki biletin mi var, patlamış mısırı paylaşmak mı istiyorsun? İlanını birkaç adımda oluştur.</p>
-        </li>
-        <li>
-          <span class="step-no">2</span>
-          <h3>İlgilenenleri gör</h3>
-          <p>Planına ilgi gösteren kişileri gör. Kiminle gideceğine yalnızca sen karar verirsin.</p>
-        </li>
-        <li>
-          <span class="step-no">3</span>
-          <h3>Eşleş ve buluş</h3>
-          <p>Kabul ettiğin anda eşleşirsiniz. Buluşma noktası belli: sinema salonu. Gerisi perde açılınca.</p>
-        </li>
-      </ol>
     </div>
   </section>
 
@@ -194,11 +197,12 @@
     </div>
   </section>
 
-  <!-- Final CTA -->
-  <section class="section final">
+  <!-- Final CTA: salon fotoğrafı -->
+  <section class="section final salon-final">
     <div class="wrap final-box">
+      <span class="kicker light">Perde açılmak üzere</span>
       <h2>Bu akşam ne izliyoruz?</h2>
-      <p>Planını paylaş ya da sana uyan bir plana katıl.</p>
+      <p>Planını paylaş ya da sana uyan bir plana katıl. Yan koltuk seni bekliyor.</p>
       <a class="btn" href="/app/">Uygulamaya gir <span aria-hidden="true">→</span></a>
     </div>
   </section>
