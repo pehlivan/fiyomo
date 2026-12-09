@@ -1023,3 +1023,16 @@
 .forgot-link{display:block;margin:6px 0 0 auto;border:0;background:none;padding:2px 0;font:600 12.5px Poppins,sans-serif;color:#FF5C5C;cursor:pointer}
 .forgot-link[hidden]{display:none}
 .forgot-link:disabled{opacity:.5;cursor:default}
+/* Hesabımı sil */
+.delete-account-link{display:block;margin:12px auto 0;border:0;background:none;padding:4px;font:600 13px Poppins,sans-serif;color:#b33b3b;text-decoration:underline;cursor:pointer}
+.delete-modal .eyebrow{color:#b33b3b}
+.delete-modal h2{margin:6px 0 10px}
+.delete-modal p{font-size:13.5px;line-height:1.55;margin:0 0 8px}
+.delete-modal ul{margin:0 0 12px;padding-left:18px;font-size:13px;line-height:1.65;color:#4a4050}
+.delete-keep{background:#fff3e6;border:1px solid #ffd9b0;border-radius:12px;padding:9px 11px;font-size:12.5px;line-height:1.5;color:#5b4a3a;margin-bottom:14px}
+.delete-modal label{display:block;font-size:12.5px;font-weight:700;color:#4a4050}
+.delete-modal input{width:100%;box-sizing:border-box;margin:6px 0 12px;padding:12px 14px;border-radius:14px;border:1px solid #e8d8cc;background:#fff;font:600 15px Poppins,sans-serif;letter-spacing:2px;text-transform:uppercase}
+.delete-danger{width:100%;border:0;border-radius:16px;padding:14px;background:#b33b3b;color:#fff;font:700 15px Poppins,sans-serif;cursor:pointer}
+.delete-danger:disabled{opacity:.45;cursor:default}
+.delete-cancel{width:100%;margin-top:8px;border:1px solid #eadbd0;background:#fff;border-radius:16px;padding:12px;font:700 14px Poppins,sans-serif;cursor:pointer}
+.delete-modal .auth-message{text-align:center}

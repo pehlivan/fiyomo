@@ -254,6 +254,21 @@
 <p class="verify-foot">E-posta adresin yanlış mı? <a href="#" id="verifySignOut">Çıkış yap ve yeniden kaydol</a></p>
 </div></div>
 
+<!-- Hesabımı sil -->
+<div class="modalback" id="deleteModal"><div class="modal delete-modal">
+<button class="close" id="closeDelete" type="button" aria-label="Kapat">×</button>
+<div class="eyebrow">HESABI SİL</div>
+<h2>Hesabını silmek istediğine emin misin?</h2>
+<p>Bu işlem <strong>geri alınamaz</strong>. Silinecekler:</p>
+<ul><li>Hesabın ve giriş bilgilerin</li><li>Profilin ve profil fotoğrafın</li><li>Açtığın planlar ve gönderdiğin ilgiler</li><li>Film yorumların ve beğenilerin</li><li>Sohbetlerdeki <strong>senin</strong> mesajların</li></ul>
+<div class="delete-keep">Eşleştiğin kişiler sohbette <strong>"Bu kullanıcı hesabını sildi"</strong> görür. Güvenlik şikâyeti kayıtları yasal süre boyunca saklanır.</div>
+<label for="deleteConfirm">Onaylamak için <strong>SİL</strong> yaz</label>
+<input id="deleteConfirm" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="3">
+<button class="delete-danger" id="deleteSubmit" type="button" disabled>Hesabımı kalıcı olarak sil</button>
+<button class="delete-cancel" id="deleteCancel" type="button">Vazgeç</button>
+<p class="auth-message" id="deleteMessage" role="status" aria-live="polite"></p>
+</div></div>
+
 
 
 <div class="modalback" id="matchesModal">
@@ -497,6 +512,7 @@
     </form>
     <p class="auth-message" id="profileMessage" role="status" aria-live="polite"></p>
     <button class="auth-signout" id="profileSignOut" type="button">Çıkış yap</button>
+    <button class="delete-account-link" id="deleteAccountBtn" type="button">Hesabımı sil</button>
   </div>
 </div>
 
