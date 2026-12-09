@@ -4,7 +4,7 @@ import { getFirestore, doc, getDoc, setDoc, serverTimestamp, collection, addDoc,
 import {
   getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
   createUserWithEmailAndPassword, signInWithEmailAndPassword,
-  updateProfile, onAuthStateChanged, signOut, sendEmailVerification, reload
+  updateProfile, onAuthStateChanged, signOut, sendEmailVerification, reload, sendPasswordResetEmail
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import { getMessaging, getToken, deleteToken, isSupported as messagingSupported } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-messaging.js';
 
@@ -59,6 +59,7 @@ function setMode(mode) {
   authSubmit.textContent = signup ? 'Hesap oluştur' : 'Giriş yap';
   document.getElementById('emailSuggest').hidden = true;
   document.getElementById('emailFix').hidden = true;
+  document.getElementById('forgotPassword').hidden = signup;
   setMessage('');
 }
 function friendlyError(error) {
@@ -66,7 +67,7 @@ function friendlyError(error) {
     'auth/email-already-in-use': 'Bu e-posta zaten kayıtlı. Lütfen giriş yap.',
     'auth/invalid-email': 'Lütfen geçerli bir e-posta adresi gir.',
     'auth/weak-password': 'Lütfen daha güçlü bir şifre seç (en az 6 karakter).',
-    'auth/invalid-credential': 'E-posta veya şifre hatalı.',
+    'auth/invalid-credential': 'E-posta veya şifre hatalı. Şifreni unuttuysan "Şifremi unuttum"a bas.',
     'auth/user-not-found': 'Bu e-postayla kayıtlı bir hesap bulunamadı.',
     'auth/wrong-password': 'Şifre hatalı.',
     'auth/popup-closed-by-user': 'Google giriş penceresi tamamlanmadan kapatıldı.',
@@ -549,6 +550,45 @@ function renderEmailHelp({ onBlur = false } = {}) {
   }
   return fix;
 }
+// ───────── Şifremi unuttum ─────────
+// Firebase'in hazır sıfırlama e-postası (Türkçe). Hesabın olup olmadığı söylenmez (e-posta taraması önlenir).
+let resetLastSent = 0;
+document.getElementById('forgotPassword').addEventListener('click', async e => {
+  const b = e.currentTarget;
+  const email = authEmail.value.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    setMessage('Önce e-posta adresini yaz, sonra "Şifremi unuttum"a bas.', 'error');
+    authEmail.focus();
+    return;
+  }
+  const fix = domainTypoFix(splitEmail(email)?.domain);
+  if (fix) { renderEmailHelp({ onBlur: true }); setMessage('E-posta adresini kontrol et.', 'error'); return; }
+  const wait = resetLastSent + 60000 - Date.now();
+  if (wait > 0) { setMessage(`Yeni bağlantı için ${Math.ceil(wait / 1000)} saniye bekle.`, 'error'); return; }
+  b.disabled = true;
+  setMessage('Gönderiliyor…');
+  try {
+    try { await sendPasswordResetEmail(auth, email, { url: `${location.origin}/app/` }); }
+    catch (error) {
+      if (error?.code !== 'auth/unauthorized-continue-uri' && error?.code !== 'auth/invalid-continue-uri') throw error;
+      await sendPasswordResetEmail(auth, email);
+    }
+    resetLastSent = Date.now();
+    setMessage(`Bu adresle bir hesap varsa şifre sıfırlama bağlantısını ${email} adresine gönderdik. Gelen kutunu ve Spam klasörünü kontrol et. Google ile kaydolduysan "Google ile devam et"i kullan.`, 'success');
+  } catch (error) {
+    console.warn('Password reset failed:', error?.code || error);
+    if (error?.code === 'auth/user-not-found') {
+      // E-posta taraması koruması kapalıysa bile hesabın varlığını belli etme.
+      resetLastSent = Date.now();
+      setMessage(`Bu adresle bir hesap varsa şifre sıfırlama bağlantısını ${email} adresine gönderdik. Gelen kutunu ve Spam klasörünü kontrol et.`, 'success');
+    } else {
+      setMessage(error?.code === 'auth/too-many-requests' ? 'Çok sık deneme yapıldı. Birkaç dakika sonra tekrar dene.' : friendlyError(error), 'error');
+    }
+  } finally {
+    b.disabled = false;
+  }
+});
+
 authEmail.addEventListener('input', () => renderEmailHelp());
 authEmail.addEventListener('blur', () => renderEmailHelp({ onBlur: true }));
 authEmail.addEventListener('focus', () => renderEmailHelp());
@@ -1576,7 +1616,7 @@ function renderMatches() {
   if (matchesError) { matchesContent.replaceChildren(emptyState('Eşleşmeler yüklenemedi. Lütfen sayfayı yenile.')); return; }
   if (!matchesReady) { matchesContent.replaceChildren(emptyState('Eşleşmelerin yükleniyor…')); return; }
   const chats = matchesView === 'chats';
-  const list = chats ? myMatches.filter(m => m.lastMessageText || m.status === 'blocked') : myMatches;
+  const list = chats ? myMatches.filter(m => m.lastMessageText || m.status === 'blocked' || m.status === 'deleted') : myMatches;
   matchesContent.replaceChildren();
   if (!list.length) {
     matchesContent.append(emptyState(chats
@@ -1588,9 +1628,10 @@ function renderMatches() {
   list.forEach(m => {
     const other = otherOf(m, user.uid);
     const unread = isUnread(m, user.uid, map);
-    const fresh = !m.lastMessageText && m.status !== 'blocked' && (!tsMillis(m.createdAt) || Date.now() - tsMillis(m.createdAt) < 48 * 3600 * 1000);
+    const fresh = !m.lastMessageText && m.status === 'matched' && (!tsMillis(m.createdAt) || Date.now() - tsMillis(m.createdAt) < 48 * 3600 * 1000);
     let preview = '';
-    if (m.status === 'blocked') preview = 'Sohbet engellendi';
+    if (m.status === 'deleted') preview = 'Bu kullanıcı hesabını sildi';
+    else if (m.status === 'blocked') preview = 'Sohbet engellendi';
     else if (m.lastMessageText) preview = (m.lastSenderUid === user.uid ? 'Sen: ' : '') + m.lastMessageText;
     else if (chats) preview = 'Henüz mesaj yok';
     const inv = liveInvites.find(x => x.id === m.inviteId);
@@ -1763,14 +1804,16 @@ function refreshChatState() {
   const m = activeMatch();
   const uid = auth.currentUser?.uid;
   if (!m || !uid) { closeChat(); return; }
-  const blocked = m.status === 'blocked';
-  const byMe = blocked && m.blockedBy === uid;
+  const deleted = m.status === 'deleted'; // karşı taraf hesabını sildi
+  const blocked = m.status === 'blocked' || deleted;
+  const byMe = m.status === 'blocked' && m.blockedBy === uid;
   chatForm.hidden = blocked;
   chatBlocked.hidden = !blocked;
   chatBlocked.replaceChildren();
   if (blocked) {
     const p = document.createElement('p');
-    p.textContent = byMe ? 'Bu kişiyi engelledin. Mesaj gönderemezsiniz.' : 'Bu sohbet artık kullanılamıyor.';
+    p.textContent = deleted ? 'Bu kullanıcı hesabını sildi. Sohbet kapandı.'
+      : byMe ? 'Bu kişiyi engelledin. Mesaj gönderemezsiniz.' : 'Bu sohbet artık kullanılamıyor.';
     chatBlocked.append(p);
     if (byMe) {
       const undo = document.createElement('button');
@@ -2338,6 +2381,65 @@ async function signOutUser() {
   }
   await signOut(auth);
 }
+
+// ───────── Hesabımı sil (KVKK m.11) ─────────
+// Silme sunucuda (/api/delete-account) yapılır; onay için "SİL" yazılır. Ayrıntı: api/delete-account.js
+const deleteModal = document.getElementById('deleteModal');
+const deleteConfirm = document.getElementById('deleteConfirm');
+const deleteSubmit = document.getElementById('deleteSubmit');
+// "sil", "SİL" ve İngilizce klavyedeki "SIL" kabul edilir.
+const deleteOk = () => deleteConfirm.value.trim().toLocaleUpperCase('tr-TR').replace(/I/g, 'İ') === 'SİL';
+function deleteMsg(text, type = '') {
+  const el = document.getElementById('deleteMessage');
+  el.textContent = text;
+  el.className = 'auth-message' + (type ? ' ' + type : '');
+}
+function closeDelete() { if (!deleteSubmit.dataset.busy) deleteModal.classList.remove('show'); }
+document.getElementById('deleteAccountBtn').addEventListener('click', () => {
+  if (!auth.currentUser) return;
+  deleteConfirm.value = '';
+  deleteSubmit.disabled = true;
+  deleteMsg('');
+  deleteModal.classList.add('show');
+});
+deleteConfirm.addEventListener('input', () => { deleteSubmit.disabled = !deleteOk(); });
+document.getElementById('closeDelete').addEventListener('click', closeDelete);
+document.getElementById('deleteCancel').addEventListener('click', closeDelete);
+deleteModal.addEventListener('click', e => { if (e.target === deleteModal) closeDelete(); });
+deleteSubmit.addEventListener('click', async () => {
+  const user = auth.currentUser;
+  if (!user || !deleteOk()) return;
+  deleteSubmit.disabled = true;
+  deleteSubmit.dataset.busy = '1';
+  deleteMsg('Hesabın siliniyor, lütfen bekle…');
+  try {
+    const idToken = await user.getIdToken(true);
+    const res = await fetch('/api/delete-account', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+      body: JSON.stringify({ confirm: 'SİL' })
+    });
+    if (!res.ok) throw new Error(`delete ${res.status}`);
+    // Bu cihazdaki bildirim aboneliğini ve yerel kayıtları temizle, oturumu kapat.
+    const messaging = await getMessagingSafe().catch(() => null);
+    if (messaging) await deleteToken(messaging).catch(() => {});
+    storeToken(null);
+    try {
+      Object.keys(localStorage).filter(k => k.startsWith('fiyomo')).forEach(k => localStorage.removeItem(k));
+      sessionStorage.clear();
+    } catch {}
+    await signOut(auth).catch(() => {});
+    delete deleteSubmit.dataset.busy;
+    deleteModal.classList.remove('show');
+    closeProfile();
+    window.showFiyomoToast?.('Hesabın ve verilerin silindi. Seni yeniden görmek isteriz 🍿');
+  } catch (error) {
+    console.error('Account deletion failed:', error?.message || error);
+    delete deleteSubmit.dataset.busy;
+    deleteSubmit.disabled = !deleteOk();
+    deleteMsg('Hesap silinemedi. Lütfen tekrar dene; sorun sürerse hello@mentorise.net adresine yaz.', 'error');
+  }
+});
 
 // İlk ilgi veya plandan sonra, izin henüz sorulmadıysa nazikçe öner.
 async function maybeOfferNotifications() {
