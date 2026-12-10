@@ -174,11 +174,12 @@ describe('growth: içerik yaşam döngüsü ve onay', () => {
     assert.equal(tr.translationOf, en.id);
   });
 
-  test('liste durum sayılarını döndürür; yayınlama eylemi Faz 1\'de yok', async () => {
+  test('liste durum sayılarını döndürür; Instagram yapılandırılmamışsa yayın reddedilir', async () => {
     const { items, counts } = await dispatch(store, ADMIN, { action: 'list' });
     assert.ok(items.length >= 10);
     assert.equal(Object.values(counts).reduce((a, b) => a + b, 0), items.length);
-    await rejects(dispatch(store, ADMIN, { action: 'publish', id: items[0].id }), 'action');
+    await rejects(dispatch(store, ADMIN, { action: 'publish', id: items[0].id }), 'ig_not_configured');
+    await rejects(dispatch(store, ADMIN, { action: 'unknown_action', id: items[0].id }), 'action');
   });
 });
 

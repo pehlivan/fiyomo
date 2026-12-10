@@ -155,3 +155,18 @@ legend{font-size:12.5px;font-weight:600;margin-bottom:6px}
 .scene-visual{margin:3px 0 0;font-size:12px;color:var(--muted);font-style:italic}
 .rounds{background:#f8f5ff;border-color:#e4dcff}
 .rounds ul{margin:0;padding-left:18px;font-size:13px}
+/* ───── Faz 3: stüdyo ───── */
+.studio{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:14px 0;background:#fff}
+.studio h3{margin:0 0 4px;font-size:15px}
+.asset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:10px 0}
+.asset{margin:0;border-radius:10px;overflow:hidden;background:#f4f1ec;border:1px solid var(--line)}
+.asset img,.asset-empty{width:100%;aspect-ratio:4/5;object-fit:cover;display:block}
+.asset-grid.tall .asset img,.asset-grid.tall .asset-empty{aspect-ratio:9/16}
+.asset-empty{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px}
+.asset figcaption{font-size:11px;padding:6px 8px;display:flex;gap:6px;align-items:flex-start;justify-content:space-between;line-height:1.3}
+.btn.tiny{padding:2px 7px;font-size:12px;line-height:1.2;flex:none}
+.studio-btns{display:flex;gap:8px;flex-wrap:wrap}
+.studio-msg{margin:8px 0 0;min-height:1em}
+.media-final{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.media-final img{width:150px;aspect-ratio:4/5;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.media-final video{width:200px;aspect-ratio:9/16;border-radius:12px;background:#000}
