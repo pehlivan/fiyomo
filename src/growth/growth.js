@@ -4,7 +4,7 @@
 // Bu sayfa Firestore'a doğrudan erişmez ve hiçbir API anahtarı içermez.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-import { VIDEO_KINDS, renderStills, renderReel, reelSupport, blobToBase64 } from './studio.js';
+import { VIDEO_KINDS, renderStills, renderReel, reelSupport, blobToBase64, loadImage, drawFrame } from './studio.js';
 
 const auth = getAuth(initializeApp({
   apiKey: 'AIzaSyDD3nq8hyaXKa5bHjm34oTfsAHjZjF-gaM',
@@ -159,6 +159,9 @@ function fillSelects() {
     return lab;
   });
   $('platformChecks').replaceChildren(...checks());
+  const sp = $('studioPostForm');
+  sp.language.replaceChildren(...Object.entries(meta.languages).map(([k, v]) => option(k, v)));
+  sp.goal.replaceChildren(...meta.goals.map(g => option(g, L.goal[g] || g)));
   const a = $('aiForm');
   a.language.replaceChildren(...Object.entries(meta.languages).map(([k, v]) => option(k, v)));
   a.kind.replaceChildren(...meta.kinds.map(k => option(k, L.kind[k] || k)));
@@ -258,9 +261,12 @@ function renderCalendar() {
 function setView(v) {
   view = v;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === v));
-  $('listView').hidden = v === 'calendar';
+  $('listView').hidden = v === 'calendar' || v === 'studio';
   $('calendarView').hidden = v !== 'calendar';
+  $('studioView').hidden = v !== 'studio';
+  $('kpis').hidden = v === 'studio';
   $('fStatus').disabled = v === 'review';
+  if (v === 'studio') loadStudio();
   render();
 }
 
@@ -724,6 +730,118 @@ $('editForm').addEventListener('submit', async e => {
     $('editMsg').textContent = errorText(err);
   } finally { $('editSave').disabled = false; }
 });
+
+// ───── Görsel Stüdyosu: içerikten bağımsız galeri; hiçbir şey yayınlanmaz ─────
+let studioItems = null;
+let studioPick = null;
+const ASPECT_LABEL = { '4:5': 'Gönderi 4:5', '9:16': 'Hikâye 9:16', '1:1': 'Kare 1:1', '16:9': 'Yatay 16:9' };
+const ASPECT_SIZE = { '4:5': [1080, 1350], '9:16': [1080, 1920], '1:1': [1080, 1080], '16:9': [1920, 1080] };
+
+function studioUsageText(u) { $('studioUsage').textContent = u ? `Bugün görsel: ${u.images} / ${u.limit} (yazılı ve videolu içeriklerle ortak sınır). Görsel başına yaklaşık 0,03 dolar.` : ''; }
+async function loadStudio() {
+  if (studioItems === null) $('gallery').replaceChildren(el('p', 'muted', 'Galeri yükleniyor…'));
+  try {
+    const res = await api('studio_list');
+    studioItems = res.items;
+    studioUsageText(res.usage);
+    if (!res.configured) $('studioUsage').textContent = 'Görsel üretimi için GEMINI_API_KEY ve medya deposu gerekli.';
+    renderGallery();
+  } catch (e) { $('gallery').replaceChildren(el('p', 'warn-line bad', errorText(e))); }
+}
+function renderGallery() {
+  const g = $('gallery');
+  if (!studioItems.length) { g.replaceChildren(el('p', 'muted', 'Henüz görsel yok. Yukarıya bir tarif yazıp üret.')); return; }
+  g.replaceChildren(...studioItems.map(item => {
+    const card = el('figure', 'shot');
+    const img = el('img'); img.src = item.url; img.alt = item.description; img.loading = 'lazy';
+    img.style.aspectRatio = item.aspect.replace(':', ' / ');
+    const cap = el('figcaption');
+    cap.append(el('p', 'shot-desc', item.description));
+    cap.append(el('p', 'muted small', `${ASPECT_LABEL[item.aspect] || item.aspect} · ${fmtDate(item.createdAt)}${item.contentId ? ' · gönderide kullanıldı' : ''}`));
+    const acts = el('div', 'shot-acts');
+    acts.append(
+      actionBtn('⬇ İndir', 'light tiny', () => downloadShot(item, false)),
+      actionBtn('⬇ Yazılı', 'light tiny', () => downloadShot(item, true)),
+      actionBtn('↻ Benzerini üret', 'light tiny', ev => { const f = $('studioForm'); f.description.value = item.description; f.querySelector(`[name=aspect][value="${item.aspect}"]`).checked = true; f.count.value = '1'; updateStudioCount(); studioGenerate(ev.currentTarget); }),
+      item.contentId ? actionBtn('Gönderiyi aç', 'light tiny', () => openDetail(item.contentId)) : actionBtn('✨ Bundan gönderi yap', 'ai tiny', () => openStudioPost(item)),
+      actionBtn('Sil', 'light tiny danger', ev => deleteShot(item, ev.currentTarget))
+    );
+    cap.append(acts);
+    card.append(img, cap);
+    return card;
+  }));
+}
+function updateStudioCount() { $('studioCount').textContent = `${$('studioDesc').value.length} / 600`; }
+async function studioGenerate(btn) {
+  const f = $('studioForm');
+  const payload = { description: f.description.value.trim(), aspect: f.querySelector('[name=aspect]:checked').value, count: Number(f.count.value) };
+  if (payload.description.length < 3) { toast('Önce ne görmek istediğini yaz.'); f.description.focus(); return; }
+  const done = busy(btn || $('studioSubmit'), 'Çiziliyor…');
+  $('studioUsage').textContent = `Yapay zekâ ${payload.count} görsel çiziyor… (20-60 saniye)`;
+  try {
+    const res = await api('studio_generate', payload);
+    studioItems = [...res.items, ...(studioItems || [])];
+    renderGallery();
+    studioUsageText(res.usage);
+    toast(`${res.items.length} görsel hazır.${res.failed ? ` ${res.failed} görsel üretilemedi: ${AI_ERRORS[res.imageError] || ''}` : ''}`);
+  } catch (e) { toast(errorText(e)); loadStudio(); }
+  finally { done(); }
+}
+async function downloadShot(item, withText) {
+  try {
+    let blob;
+    if (withText) {
+      const text = prompt('Görselin üstüne yazılacak metin (FIYOMO imzası otomatik eklenir):', '');
+      if (text === null) return;
+      const img = await loadImage(item.url);
+      const [W, H] = ASPECT_SIZE[item.aspect] || [1080, 1350];
+      const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+      drawFrame(canvas.getContext('2d'), img, W, H, text.trim());
+      blob = await new Promise((res, rej) => canvas.toBlob(b => (b ? res(b) : rej(new Error('encode'))), 'image/jpeg', 0.9));
+    } else {
+      blob = await (await fetch(item.url)).blob();
+    }
+    const a = el('a'); a.href = URL.createObjectURL(blob); a.download = `fiyomo-${item.aspect.replace(':', 'x')}-${item.id.slice(0, 6)}${withText ? '-yazili' : ''}.jpg`;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } catch { toast('Görsel indirilemedi. Sayfayı yenileyip tekrar dene.'); }
+}
+async function deleteShot(item, btn) {
+  if (!confirm('Bu görsel galeriden silinsin mi? Bu geri alınamaz.' + (item.contentId ? ' (Gönderide kullanıldığı için dosyası korunur.)' : ''))) return;
+  const done = busy(btn, 'Siliniyor…');
+  try {
+    await api('studio_delete', { id: item.id });
+    studioItems = studioItems.filter(x => x.id !== item.id);
+    renderGallery();
+  } catch (e) { done(); toast(errorText(e)); }
+}
+function openStudioPost(item) {
+  studioPick = item;
+  const f = $('studioPostForm');
+  f.reset();
+  f.language.value = meta.defaultLanguage; f.goal.value = 'signup';
+  $('studioPostImg').src = item.url;
+  $('studioPostMsg').textContent = '';
+  show('studioPostModal');
+}
+$('studioPostForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target;
+  $('studioPostMsg').textContent = 'Yapay zekâ metni yazıyor ve puanlıyor… (1-2 dakika)';
+  const done = busy($('studioPostSubmit'), 'Yazılıyor…');
+  try {
+    const res = await api('studio_to_content', { id: studioPick.id, language: f.language.value, goal: f.goal.value, brief: f.brief.value.trim() });
+    hide('studioPostModal');
+    studioPick.contentId = res.contentId;
+    renderGallery();
+    toast('Gönderi taslağı onayına gönderildi. Son medyayı hazırlayıp onaylayabilirsin.');
+    refresh(); refreshAiStatus();
+    openDetail(res.contentId);
+  } catch (err) { $('studioPostMsg').textContent = errorText(err); }
+  finally { done(); }
+});
+$('studioForm').addEventListener('submit', e => { e.preventDefault(); studioGenerate(); });
+$('studioDesc').addEventListener('input', updateStudioCount);
 
 // ───── Pencereler ve olaylar ─────
 function show(id) { $(id).classList.add('show'); }

@@ -115,6 +115,13 @@ export async function blobPut(path, buffer, contentType) {
   return blob.url;
 }
 export const mediaPath = (contentId, kind, contentType) => `${MEDIA_PREFIX}${kind}/${contentId}/${Date.now()}.${EXT[contentType] || 'bin'}`;
+export const studioPath = (contentType, i = 0) => `${MEDIA_PREFIX}studio/${Date.now()}-${i}.${EXT[contentType] || 'bin'}`;
+// Silme yalnızca bu projenin growth/ klasöründeki dosyalarda yapılır.
+export async function blobDel(url) {
+  if (!OWN_MEDIA.test(url)) return;
+  const { del } = await import('@vercel/blob');
+  await del(url);
+}
 
 // Tarayıcıda hazırlanan son medya: türü baytlardan belirlenir. Instagram gönderileri JPEG, Reel MP4 ister.
 export const MAX_UPLOAD_BYTES = 3 * 1024 * 1024; // Vercel istek gövdesi sınırı (4,5 MB) base64 ile aşılmasın

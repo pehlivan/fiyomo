@@ -15,8 +15,9 @@ import { getAdmin } from './_lib/admin.js';
 import { parseAdmins } from './admin-stats.js';
 import { createGrowthStore, GrowthError, meta, LANGUAGES } from './_lib/growth/content.js';
 import { createAi, reserveAiCall, recordAiUsage, aiUsageToday, TARGET_SCORE, MAX_IMPROVE_ROUNDS } from './_lib/growth/ai.js';
-import { createImager, reserveImages, imageUsageToday, imagePrompt, aspectFor, blobPut, blobConfigured, mediaPath, parseUpload, OWN_MEDIA, MAX_SCENES_FOR_IMAGES } from './_lib/growth/media.js';
+import { createImager, reserveImages, imageUsageToday, imagePrompt, aspectFor, blobPut, blobDel, blobConfigured, mediaPath, studioPath, parseUpload, OWN_MEDIA, MAX_SCENES_FOR_IMAGES } from './_lib/growth/media.js';
 import { createInstagram } from './_lib/growth/instagram.js';
+import { createStudioStore, cleanStudioInput, studioPrompt } from './_lib/growth/studio.js';
 
 const IMAGE_STATES = new Set(['draft', 'in_review', 'rejected', 'approved', 'scheduled', 'failed']);
 
@@ -234,6 +235,55 @@ export async function dispatch(store, uid, body, deps = {}) {
       return publishOne(store, uid, body.id, deps);
     }
 
+    // ───── Görsel Stüdyosu: içerikten bağımsız galeri. Hiçbir şey yayınlanmaz. ─────
+    case 'studio_list': {
+      const studio = createStudioStore(deps);
+      return {
+        items: await studio.list(),
+        usage: await imageUsageToday(deps.db),
+        configured: !!deps.imager?.configured && !!deps.blobReady
+      };
+    }
+    case 'studio_generate': {
+      const { description, aspect, count } = cleanStudioInput(body);
+      if (!deps.blobReady) throw new GrowthError('storage_not_configured', 503);
+      if (!deps.imager?.configured) throw new GrowthError('image_not_configured', 503);
+      await reserveImages(deps.db, deps.FieldValue, count, deps.imageLimit ? { limit: deps.imageLimit } : {});
+      const studio = createStudioStore(deps);
+      const prompt = studioPrompt(description, aspect);
+      const made = await Promise.allSettled(Array.from({ length: count }, async (_, i) => {
+        const img = await deps.imager.generate(prompt, aspect);
+        const url = await deps.put(studioPath(img.contentType, i), img.buffer, img.contentType);
+        return studio.add(uid, { url, description, aspect, model: img.model });
+      }));
+      const items = made.filter(r => r.status === 'fulfilled').map(r => r.value);
+      if (!items.length) throw made[0].reason;
+      const failed = made.filter(r => r.status === 'rejected');
+      return { items, failed: failed.length, imageError: failed[0] ? failed[0].reason?.code || 'image_error' : null, usage: await imageUsageToday(deps.db) };
+    }
+    case 'studio_delete': {
+      const item = await createStudioStore(deps).remove(body.id);
+      // Dosya silinemezse kayıt yine de galeriden kalkar; bir gönderide kullanılıyorsa dosya korunur.
+      if (!item.contentId && deps.del) { try { await deps.del(item.url); } catch { /* yoksay */ } }
+      return { deleted: item.id };
+    }
+    // Görselden gönderi taslağı: AI metni yazar, puanlar ve onaya gönderir; görsel içeriğe bağlanır.
+    // Yayın için yine son medya hazırlanmalı ve yönetici onaylamalıdır.
+    case 'studio_to_content': {
+      const studio = createStudioStore(deps);
+      const item = await studio.get(body.id);
+      const note = typeof body.brief === 'string' ? body.brief.trim().slice(0, 600) : '';
+      const brief = `${note ? note + '\n\n' : ''}Single-image Instagram post built around this AI image: ${item.description}`;
+      const res = await dispatch(store, uid, {
+        action: 'generate', brief, language: body.language, kind: 'post', goal: body.goal || 'awareness',
+        platforms: ['instagram'], count: 1, autoSubmit: true
+      }, deps);
+      const contentId = res.created[0];
+      await store.setAssets(uid, contentId, [{ scene: 0, url: item.url, prompt: item.description.slice(0, 400), model: item.model, at: deps.Timestamp.now(), studioId: item.id }]);
+      await studio.link(item.id, contentId);
+      return { contentId, usage: res.usage };
+    }
+
     default: throw new GrowthError('action', 400);
   }
 }
@@ -241,7 +291,7 @@ export async function dispatch(store, uid, body, deps = {}) {
 function liveDeps(admin, FieldValue, Timestamp) {
   return {
     db: admin.db, FieldValue, Timestamp, ai: createAi(),
-    imager: createImager(), instagram: createInstagram(), put: blobPut, blobReady: blobConfigured()
+    imager: createImager(), instagram: createInstagram(), put: blobPut, del: blobDel, blobReady: blobConfigured()
   };
 }
 

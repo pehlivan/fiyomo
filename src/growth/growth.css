@@ -170,3 +170,30 @@ legend{font-size:12.5px;font-weight:600;margin-bottom:6px}
 .media-final{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .media-final img{width:150px;aspect-ratio:4/5;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
 .media-final video{width:200px;aspect-ratio:9/16;border-radius:12px;background:#000}
+/* ───── Görsel Stüdyosu ───── */
+.studio-form{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin-bottom:18px}
+.studio-form h2{margin:0 0 6px}
+.studio-form label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:600;color:var(--ink)}
+.studio-form textarea,.studio-form select{border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:400;color:var(--ink);font-family:inherit}
+.studio-form textarea{resize:vertical;line-height:1.5}
+.studio-row{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin-top:12px}
+.aspect-pick{display:flex;gap:8px;flex-wrap:wrap}
+.aspect-pick legend{width:100%}
+.studio-form .aspect-pick label{flex-direction:row;align-items:center;gap:7px;border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-weight:500;cursor:pointer;background:#fff}
+.aspect-pick input{position:absolute;opacity:0;pointer-events:none}
+.aspect-pick label:has(input:checked){border-color:#6b4cd6;background:#f3efff;color:#4b2fb3}
+.aspect-pick label:has(input:focus-visible){outline:2px solid #6b4cd6;outline-offset:2px}
+.ar{display:inline-block;border:2px solid currentColor;border-radius:3px;opacity:.7}
+.ar45{width:12px;height:15px}.ar916{width:9px;height:16px}.ar11{width:13px;height:13px}.ar169{width:18px;height:10px}
+.small-field select{min-width:70px}
+.gallery{columns:4 230px;column-gap:14px}
+.shot{break-inside:avoid;margin:0 0 14px;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.shot img{width:100%;display:block;object-fit:cover;background:#f4f1ec}
+.shot figcaption{padding:10px 12px}
+.shot-desc{margin:0 0 4px;font-size:12.5px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.shot .muted.small{margin:0 0 8px}
+.shot-acts{display:flex;gap:6px;flex-wrap:wrap}
+.btn.tiny.danger{color:var(--bad)}
+.studio-post-img{display:block;max-height:240px;max-width:100%;margin:6px auto 12px;border-radius:12px}
+.kpis[hidden],#studioView[hidden]{display:none}
+.studio-form .counter{float:none;margin-left:6px}

@@ -19,6 +19,7 @@
     <button type="button" data-view="list" class="active">İçerikler</button>
     <button type="button" data-view="review">Onay bekleyenler <b id="reviewCount">0</b></button>
     <button type="button" data-view="calendar">Takvim</button>
+    <button type="button" data-view="studio">Görsel Stüdyosu</button>
   </nav>
   <div class="top-actions">
     <button class="btn ai" id="aiBtn" type="button" hidden>✨ AI ile üret</button>
@@ -54,6 +55,31 @@
         <div class="cal-grid" id="calGrid"></div>
         <aside class="cal-side"><h3>Takvim bekleyen onaylılar</h3><div id="calUnscheduled"></div></aside>
       </div>
+    </section>
+
+    <section id="studioView" hidden>
+      <form class="studio-form" id="studioForm">
+        <h2>Görsel Stüdyosu</h2>
+        <p class="lead">Ne görmek istediğini yaz; yapay zekâ çizsin. Burada üretilenler <strong>yayınlanmaz</strong>: indirebilir, saklayabilir ya da "Bundan gönderi yap" ile onay akışına taslak olarak gönderebilirsin. Kişiler hayalidir; görsellerde yazı, logo ve film afişi olmaz.</p>
+        <label>Tarif <span class="counter" id="studioCount">0 / 600</span>
+          <textarea name="description" id="studioDesc" rows="3" maxlength="600" placeholder="Örn. Kadıköy'de akşam, sinema çıkışında sohbet eden iki arkadaş, sıcak sokak ışıkları"></textarea>
+        </label>
+        <div class="studio-row">
+          <fieldset class="aspect-pick" id="studioAspect">
+            <legend>Boyut</legend>
+            <label><input type="radio" name="aspect" value="4:5" checked> <span class="ar ar45"></span> Gönderi 4:5</label>
+            <label><input type="radio" name="aspect" value="9:16"> <span class="ar ar916"></span> Hikâye 9:16</label>
+            <label><input type="radio" name="aspect" value="1:1"> <span class="ar ar11"></span> Kare 1:1</label>
+            <label><input type="radio" name="aspect" value="16:9"> <span class="ar ar169"></span> Yatay 16:9</label>
+          </fieldset>
+          <label class="small-field">Adet
+            <select name="count"><option>1</option><option selected>2</option><option>3</option><option>4</option></select>
+          </label>
+          <button class="btn ai" type="submit" id="studioSubmit">🎨 Üret</button>
+        </div>
+        <p class="muted small" id="studioUsage"></p>
+      </form>
+      <div class="gallery" id="gallery"></div>
     </section>
   </div>
 </main>
@@ -100,6 +126,22 @@
   </div>
   <p class="form-msg" id="aiMsg" role="status"></p>
   <div class="actions"><button class="btn ai" type="submit" id="aiSubmit">Üret</button><button class="btn light" type="button" data-close>Vazgeç</button></div>
+</form></div>
+
+<!-- Stüdyo görselinden gönderi taslağı -->
+<div class="modalback" id="studioPostModal"><form class="modal" id="studioPostForm" novalidate>
+  <button class="close" type="button" data-close aria-label="Kapat">×</button>
+  <div class="eyebrow ai">✨ GÖRSELDEN GÖNDERİ</div>
+  <h2>Bu görselle gönderi taslağı</h2>
+  <img class="studio-post-img" id="studioPostImg" alt="">
+  <p class="lead">Yapay zekâ bu görsel için gönderi metnini yazar, puanlar ve <strong>Onay bekleyenler</strong>e gönderir. Yayın için son medyayı hazırlayıp onaylaman gerekir.</p>
+  <div class="grid2">
+    <label>Dil<select name="language"></select></label>
+    <label>Pazarlama amacı<select name="goal"></select></label>
+    <label class="span2">Mesaj notu (isteğe bağlı)<input name="brief" maxlength="600" placeholder="Örn. Bu hafta sonu yalnız gitmek istemeyenleri plan açmaya davet et"></label>
+  </div>
+  <p class="form-msg" id="studioPostMsg" role="status"></p>
+  <div class="actions"><button class="btn ai" type="submit" id="studioPostSubmit">Taslağı yaz</button><button class="btn light" type="button" data-close>Vazgeç</button></div>
 </form></div>
 
 <!-- İçerik ayrıntısı -->
