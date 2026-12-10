@@ -117,3 +117,30 @@ legend{font-size:12.5px;font-weight:600;margin-bottom:6px}
   .top{padding:12px 16px}
   .cal-cell{min-height:64px}
 }
+
+/* ───── Faz 2: yapay zekâ ve kalite puanı ───── */
+.btn.ai{background:linear-gradient(135deg,#6b4cd6,#c04fd0);color:#fff;border:0}
+.btn.small{padding:6px 12px;font-size:12px}
+.eyebrow.ai{color:#7a4fd6}
+.ai-usage{display:inline-block;margin-left:6px;color:var(--muted);font-size:12px}
+.ai-tag{font-size:11px;font-weight:700;color:#6b4cd6;background:#f1ecff;border-radius:6px;padding:2px 7px}
+.q-tag{font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px}
+.q-tag.good{color:var(--ok);background:var(--okbg)}.q-tag.mid{color:var(--warn);background:var(--warnbg)}.q-tag.low{color:var(--bad);background:var(--badbg)}
+.quality{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:14px 0;background:#fff}
+.quality-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.quality-head h3{margin:0;font-size:15px}
+.quality h4{margin:12px 0 4px;font-size:13px}
+.q-overall{display:flex;align-items:center;gap:12px;margin:4px 0 12px;font-weight:600}
+.q-num{font-size:30px;font-weight:800;line-height:1}
+.q-overall.good .q-num{color:var(--ok)}.q-overall.mid .q-num{color:var(--warn)}.q-overall.low .q-num{color:var(--bad)}
+.q-row{display:grid;grid-template-columns:150px 1fr 34px;align-items:center;gap:10px;font-size:13px;margin-top:8px}
+.q-bar{height:8px;background:#f3ece6;border-radius:4px;overflow:hidden}
+.q-bar span{display:block;height:100%;border-radius:4px}
+.q-bar span.good{background:var(--ok)}.q-bar span.mid{background:#d08a1c}.q-bar span.low{background:var(--bad)}
+.q-val{text-align:right;font-weight:700}
+.q-reason{margin:2px 0 0 160px;font-size:12px;color:var(--muted)}
+.q-summary{margin:12px 0 0;font-size:13px}
+.q-risks,.q-sugg{margin:6px 0 0;padding-left:18px;font-size:13px}
+.q-risks li{color:var(--bad);list-style:none;margin-left:-18px}
+.muted.small{font-size:11px;margin-top:10px}
+@media (max-width:640px){.q-row{grid-template-columns:110px 1fr 30px}.q-reason{margin-left:0}}

@@ -21,6 +21,7 @@
     <button type="button" data-view="calendar">Takvim</button>
   </nav>
   <div class="top-actions">
+    <button class="btn ai" id="aiBtn" type="button" hidden>✨ AI ile üret</button>
     <button class="btn" id="newBtn" type="button" hidden>+ Yeni içerik</button>
   </div>
 </header>
@@ -29,7 +30,7 @@
   <div class="state" id="state">Yükleniyor…</div>
 
   <div id="dash" hidden>
-    <p class="phase-note"><strong>Faz 1:</strong> Bu panel dışarıya hiçbir şey yayınlamaz. Instagram, TikTok ve YouTube yayını Faz 3'te gelecek; hiçbir içerik senin onayın olmadan yayınlanmayacak.</p>
+    <p class="phase-note"><strong>Faz 2:</strong> Yapay zekâ yalnızca <strong>taslak</strong> yazar ve puan verir; onaya gönderme, onay ve takvim her zaman sende. Bu panel dışarıya hiçbir şey yayınlamaz; Instagram, TikTok ve YouTube yayını Faz 3'te gelecek. <span id="aiUsage" class="ai-usage"></span></p>
     <div class="kpis" id="kpis"></div>
 
     <section id="listView">
@@ -79,6 +80,26 @@
   <div class="actions"><button class="btn" type="submit" id="editSave">Kaydet</button><button class="btn light" type="button" data-close>Vazgeç</button></div>
 </form></div>
 
+<!-- Yapay zekâ ile üretim -->
+<div class="modalback" id="aiModal"><form class="modal wide" id="aiForm" novalidate>
+  <button class="close" type="button" data-close aria-label="Kapat">×</button>
+  <div class="eyebrow ai">✨ YAPAY ZEKÂ</div>
+  <h2>Taslak üret</h2>
+  <p class="lead">Ne anlatmak istediğini yaz; yapay zekâ FIYOMO marka diline uygun taslaklar hazırlasın. Sonuçlar <strong>taslak</strong> olarak kaydedilir, sen düzenleyip onaya gönderirsin. Kullanıcı verisi gönderilmez.</p>
+  <div class="grid2">
+    <label class="span2">Brif <span class="counter" id="briefCount">0 / 1500</span><textarea name="brief" rows="4" maxlength="1500" placeholder="Örn. Bu cuma vizyona giren bilim kurgu filmi için, yalnız gitmek istemeyenleri FIYOMO'da plan açmaya davet et."></textarea></label>
+    <label>Dil<select name="language"></select></label>
+    <label>Tür<select name="kind"></select></label>
+    <label>Pazarlama amacı<select name="goal"></select></label>
+    <label>Varyant sayısı<select name="count"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option></select></label>
+    <fieldset class="span2"><legend>Platformlar</legend><div class="checks" id="aiPlatformChecks"></div></fieldset>
+    <label class="span2">Ton notu (isteğe bağlı)<input name="tone" maxlength="200" placeholder="Örn. esprili, kısa, öğrencilere hitap eden"></label>
+    <label class="check-line span2"><input type="checkbox" name="alsoTranslate"> <span>Diğer dilde uyarlamalarını da oluştur (bağlı taslaklar)</span></label>
+  </div>
+  <p class="form-msg" id="aiMsg" role="status"></p>
+  <div class="actions"><button class="btn ai" type="submit" id="aiSubmit">Üret</button><button class="btn light" type="button" data-close>Vazgeç</button></div>
+</form></div>
+
 <!-- İçerik ayrıntısı -->
 <div class="modalback" id="detailModal"><div class="modal wide" id="detail"></div></div>
 
@@ -108,7 +129,7 @@
   <button class="close" type="button" data-close aria-label="Kapat">×</button>
   <div class="eyebrow">TAKVİM</div>
   <h2>Ne zaman yayınlansın?</h2>
-  <p class="lead">Faz 1'de bu yalnızca planlamadır; otomatik yayın Faz 3'te gelecek.</p>
+  <p class="lead">Şimdilik bu yalnızca planlamadır; otomatik yayın Faz 3'te gelecek.</p>
   <label>Tarih ve saat (İstanbul)<input type="datetime-local" id="scheduleAt"></label>
   <p class="form-msg" id="scheduleMsg" role="status"></p>
   <div class="actions"><button class="btn" type="button" id="scheduleSubmit">Takvime al</button><button class="btn light" type="button" data-close>Vazgeç</button></div>
