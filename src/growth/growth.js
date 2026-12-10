@@ -1,4 +1,5 @@
-// FIYOMO Growth Engine paneli (Faz 1): içerik yönetimi, onay sistemi ve takvim.
+// FIYOMO Growth Engine paneli: içerik yönetimi, onay sistemi, takvim (Faz 1),
+// yapay zekâ ile taslak üretimi, çeviri ve kalite puanı (Faz 2).
 // Tüm veri /api/growth üzerinden gelir; yetki ve onay kuralları sunucuda denetlenir.
 // Bu sayfa Firestore'a doğrudan erişmez ve hiçbir API anahtarı içermez.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
@@ -23,8 +24,20 @@ const L = {
   platform: { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', meta_ads: 'Meta Reklam' },
   kind: { post: 'Gönderi', carousel: 'Kaydırmalı', reel: 'Reels', story: 'Hikâye', short: 'Shorts', video: 'Video', ad: 'Reklam' },
   goal: { awareness: 'Bilinirlik', signup: 'Kayıt', engagement: 'Etkileşim', retention: 'Elde tutma' },
-  action: { create: 'Oluşturuldu', update: 'Düzenlendi', submit: 'Onaya gönderildi', approve: 'Onaylandı', reject: 'Reddedildi', schedule: 'Takvime alındı', unschedule: 'Takvimden çıkarıldı', cancel: 'İptal edildi' },
-  field: { title: 'Başlık', kind: 'Tür', language: 'Dil', goal: 'Amaç', platforms: 'Platformlar', caption: 'Metin', hashtags: "Hashtag'ler", mediaUrls: 'Medya bağlantıları', notes: 'İç not', note: 'Not', scheduledAt: 'Tarih', translationOf: 'Çeviri' }
+  action: { create: 'Oluşturuldu', update: 'Düzenlendi', submit: 'Onaya gönderildi', approve: 'Onaylandı', reject: 'Reddedildi', schedule: 'Takvime alındı', unschedule: 'Takvimden çıkarıldı', cancel: 'İptal edildi', score: 'Kalite puanı alındı' },
+  field: { title: 'Başlık', kind: 'Tür', language: 'Dil', goal: 'Amaç', platforms: 'Platformlar', caption: 'Metin', hashtags: "Hashtag'ler", mediaUrls: 'Medya bağlantıları', notes: 'İç not', note: 'Not', scheduledAt: 'Tarih', translationOf: 'Çeviri', brief: 'Brif' },
+  quality: [['originality', 'Özgünlük'], ['brandFit', 'Marka uyumu'], ['engagement', 'Etkileşim potansiyeli'], ['goalFit', 'Amaca uygunluk']]
+};
+const AI_ERRORS = {
+  ai_credit: 'AI kredisi bitti. Claude Console\'dan kredi yükleyince tekrar çalışır.',
+  ai_key: 'AI anahtarı geçersiz veya yetkisiz. Vercel\'deki ANTHROPIC_API_KEY ayarını kontrol et.',
+  ai_not_configured: 'AI anahtarı tanımlı değil (Vercel\'de ANTHROPIC_API_KEY).',
+  ai_limit: 'AI şu an çok yoğun istek aldı. Bir dakika sonra tekrar dene.',
+  ai_daily_limit: 'Bugünkü AI istek sınırı doldu. Yarın tekrar kullanılabilir.',
+  ai_unavailable: 'AI servisine şu an ulaşılamıyor. Biraz sonra tekrar dene.',
+  ai_refused: 'AI bu brifi işlemedi. Brifi farklı ifade etmeyi dene.',
+  ai_truncated: 'AI yanıtı yarım kaldı. Daha kısa bir brifle tekrar dene.',
+  ai_error: 'AI beklenmedik bir yanıt verdi. Tekrar dene.'
 };
 
 let meta = null;
@@ -55,6 +68,7 @@ function errorText(e) {
   if (e.code === 'conflict') return 'İçerik bu arada değişti. En güncel hali yüklendi; lütfen tekrar kontrol et.';
   if (e.code === 'state') return 'Bu işlem içeriğin şu anki durumunda yapılamaz.';
   if (e.code === 'not_found') return 'İçerik bulunamadı.';
+  if (AI_ERRORS[e.code]) return AI_ERRORS[e.code];
   return 'Bir hata oluştu. Tekrar dene.';
 }
 function toast(text) {
@@ -67,7 +81,7 @@ function toast(text) {
 
 // ───── Başlangıç ─────
 function showState(text, extra) {
-  $('dash').hidden = true; $('tabs').hidden = true; $('newBtn').hidden = true;
+  $('dash').hidden = true; $('tabs').hidden = true; $('newBtn').hidden = true; $('aiBtn').hidden = true;
   const s = $('state');
   s.hidden = false;
   s.replaceChildren(el('p', null, text));
@@ -88,8 +102,17 @@ async function start() {
   }
   fillSelects();
   $('state').hidden = true;
-  $('dash').hidden = false; $('tabs').hidden = false; $('newBtn').hidden = false;
+  $('dash').hidden = false; $('tabs').hidden = false; $('newBtn').hidden = false; $('aiBtn').hidden = false;
   await refresh();
+  refreshAiStatus();
+}
+let aiStatus = null;
+async function refreshAiStatus() {
+  try {
+    aiStatus = await api('ai_status');
+    const u = aiStatus.usage;
+    $('aiUsage').textContent = aiStatus.configured ? `Bugün AI: ${u.calls} / ${u.limit} istek.` : 'AI anahtarı tanımlı değil.';
+  } catch { $('aiUsage').textContent = ''; }
 }
 async function refresh() {
   try {
@@ -107,12 +130,18 @@ function fillSelects() {
   f.language.replaceChildren(...Object.entries(meta.languages).map(([k, v]) => option(k, v)));
   f.kind.replaceChildren(...meta.kinds.map(k => option(k, L.kind[k] || k)));
   f.goal.replaceChildren(...meta.goals.map(g => option(g, L.goal[g] || g)));
-  $('platformChecks').replaceChildren(...meta.platforms.map(p => {
+  const checks = () => meta.platforms.map(p => {
     const lab = el('label', 'chip-check');
     const cb = el('input'); cb.type = 'checkbox'; cb.name = 'platforms'; cb.value = p;
     lab.append(cb, el('span', null, L.platform[p] || p));
     return lab;
-  }));
+  });
+  $('platformChecks').replaceChildren(...checks());
+  const a = $('aiForm');
+  a.language.replaceChildren(...Object.entries(meta.languages).map(([k, v]) => option(k, v)));
+  a.kind.replaceChildren(...meta.kinds.map(k => option(k, L.kind[k] || k)));
+  a.goal.replaceChildren(...meta.goals.map(g => option(g, L.goal[g] || g)));
+  $('aiPlatformChecks').replaceChildren(...checks());
 }
 
 // ───── Liste ─────
@@ -135,12 +164,15 @@ function filtered() {
   return items.filter(c => (!st || c.status === st) && (!lang || c.language === lang) && (!plat || c.platforms.includes(plat))
     && (!q || (c.title + ' ' + c.caption).toLocaleLowerCase('tr').includes(q)));
 }
+function qClass(n) { return n >= 70 ? 'good' : n >= 50 ? 'mid' : 'low'; }
 function pill(status) { return el('span', 'pill s-' + status, L.status[status] || status); }
 function card(c) {
   const b = el('button', 'card');
   b.type = 'button';
   const head = el('div', 'card-head');
   head.append(pill(c.status), el('span', 'lang', c.language.toUpperCase()));
+  if (c.source === 'ai') head.append(el('span', 'ai-tag', '✨ AI'));
+  if (c.quality) head.append(el('span', 'q-tag ' + qClass(c.quality.overall), `Puan ${c.quality.overall}`));
   const plats = el('div', 'plats');
   c.platforms.forEach(p => plats.append(el('span', 'plat', L.platform[p] || p)));
   const foot = el('div', 'card-foot');
@@ -232,7 +264,7 @@ function renderDetail() {
   fact('Platformlar', c.platforms.map(p => L.platform[p] || p).join(', '));
   if (c.scheduledAt) fact('Yayın zamanı', fmtDate(c.scheduledAt));
   if (c.translationOf) fact('Çevirisi', items.find(x => x.id === c.translationOf)?.title || c.translationOf);
-  fact('Kalite puanı', c.quality ? String(c.quality.overall) : 'Faz 2\'de (yapay zekâ puanlaması)');
+  fact('Kaynak', c.source === 'ai' ? `Yapay zekâ taslağı${c.aiMeta?.brief ? ' · brif: ' + c.aiMeta.brief : ''}` : 'Elle yazıldı');
 
   const preview = el('div', 'post-preview');
   preview.append(el('p', 'post-cap', c.caption || '(metin yok)'));
@@ -247,6 +279,7 @@ function renderDetail() {
   if (c.approval && (c.status === 'approved' || c.status === 'scheduled')) parts.push(el('p', 'warn-line ok', `Onaylandı · ${fmtDate(c.approval.at)}${c.approval.note ? ' · ' + c.approval.note : ''}`));
   parts.push(facts, preview);
   if (c.notes) parts.push(el('p', 'notes', 'İç not: ' + c.notes));
+  parts.push(qualityBox(c));
 
   const acts = el('div', 'actions');
   const s = c.status;
@@ -256,7 +289,11 @@ function renderDetail() {
   if (s === 'approved' || s === 'scheduled') acts.append(actionBtn(s === 'scheduled' ? 'Zamanı değiştir' : 'Takvime al', '', openSchedule));
   if (s === 'scheduled') acts.append(actionBtn('Takvimden çıkar', 'light', () => doTransition('unschedule')));
   if (['draft', 'in_review', 'approved', 'scheduled', 'rejected', 'failed'].includes(s)) acts.append(actionBtn('İptal et', 'ghost-bad', () => { if (confirm('Bu içerik iptal edilsin mi? İptal edilen içerik düzenlenemez.')) doTransition('cancel'); }));
-  if (!['in_review'].includes(s)) acts.append(actionBtn('Türkçe/İngilizce çeviri oluştur', 'light', () => openEditor(null, c)));
+  if (!['in_review'].includes(s)) {
+    const target = Object.keys(meta.languages).find(l => l !== c.language);
+    acts.append(actionBtn(`✨ AI ile ${meta.languages[target]} uyarla`, 'light', ev => aiTranslate(c, target, ev.currentTarget)));
+    acts.append(actionBtn('Çeviriyi elle yaz', 'light', () => openEditor(null, c)));
+  }
   parts.push(acts);
 
   const hist = el('div', 'history');
@@ -274,6 +311,112 @@ function renderDetail() {
   parts.push(hist);
   box.replaceChildren(...parts);
 }
+
+// ───── Kalite puanı ve yapay zekâ ─────
+function qualityBox(c) {
+  const box = el('section', 'quality');
+  const head = el('div', 'quality-head');
+  head.append(el('h3', null, 'Kalite puanı'));
+  const canScore = !['cancelled', 'published', 'publishing'].includes(c.status);
+  if (canScore) head.append(actionBtn(c.quality ? '✨ Yeniden puanla' : '✨ Kalite puanı al', 'light small', ev => scoreContent(c, ev.currentTarget)));
+  box.append(head);
+  const q = c.quality;
+  if (!q) {
+    box.append(el('p', 'muted', 'Henüz puanlanmadı. Puan yalnızca öneridir; onayın yerine geçmez ve içeriği değiştirmez.'));
+    return box;
+  }
+  const top = el('div', 'q-overall ' + qClass(q.overall));
+  top.append(el('span', 'q-num', String(q.overall)), el('span', null, q.overall >= 70 ? 'Yayına hazır görünüyor' : q.overall >= 50 ? 'İyileştirilebilir' : 'Yeniden çalışılmalı'));
+  box.append(top);
+  L.quality.forEach(([k, label]) => {
+    const item = q[k] || { score: 0, reason: '' };
+    const row = el('div', 'q-row');
+    const bar = el('div', 'q-bar');
+    const fill = el('span', qClass(item.score));
+    fill.style.width = item.score + '%';
+    bar.append(fill);
+    row.append(el('span', 'q-label', label), bar, el('span', 'q-val', String(item.score)));
+    row.title = item.reason || '';
+    box.append(row);
+    if (item.reason) box.append(el('p', 'q-reason', item.reason));
+  });
+  if (q.summary) box.append(el('p', 'q-summary', q.summary));
+  if (q.risks?.length) {
+    const ul = el('ul', 'q-risks');
+    q.risks.forEach(r => ul.append(el('li', null, '⚠ ' + r)));
+    box.append(ul);
+  }
+  if (q.suggestions?.length) {
+    box.append(el('h4', null, 'Öneriler'));
+    const ul = el('ul', 'q-sugg');
+    q.suggestions.forEach(s => ul.append(el('li', null, s)));
+    box.append(ul);
+  }
+  box.append(el('p', 'muted small', `${fmtDate(q.at)} · v${c.version} için · ${q.model || ''}`));
+  return box;
+}
+function busy(btn, text) {
+  const old = btn.textContent;
+  btn.disabled = true; btn.textContent = text;
+  return () => { btn.disabled = false; btn.textContent = old; };
+}
+async function scoreContent(c, btn) {
+  const done = busy(btn, 'Puanlanıyor…');
+  try {
+    current = await api('score', { id: c.id });
+    toast('Kalite puanı hazır.');
+    renderDetail();
+    refresh(); refreshAiStatus();
+  } catch (e) {
+    done();
+    toast(errorText(e));
+    if (e.code === 'conflict') openDetail(c.id);
+  }
+}
+async function aiTranslate(c, target, btn) {
+  const done = busy(btn, 'Uyarlanıyor…');
+  try {
+    current = await api('translate', { id: c.id, target });
+    toast(`${meta.languages[target]} taslağı oluşturuldu.`);
+    renderDetail();
+    refresh(); refreshAiStatus();
+  } catch (e) { done(); toast(errorText(e)); }
+}
+function openAi() {
+  const f = $('aiForm');
+  f.reset();
+  f.language.value = meta.defaultLanguage;
+  f.kind.value = 'reel'; f.goal.value = 'signup'; f.count.value = '3';
+  f.querySelectorAll('[name=platforms]').forEach(cb => { cb.checked = cb.value === 'instagram'; });
+  $('briefCount').textContent = `0 / 1500`;
+  $('aiMsg').textContent = aiStatus && !aiStatus.configured ? AI_ERRORS.ai_not_configured : '';
+  show('aiModal');
+  f.brief.focus();
+}
+$('aiForm').brief.addEventListener('input', e => { $('briefCount').textContent = `${e.target.value.length} / 1500`; });
+$('aiForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target;
+  const payload = {
+    brief: f.brief.value.trim(), language: f.language.value, kind: f.kind.value, goal: f.goal.value,
+    count: Number(f.count.value), tone: f.tone.value.trim(), alsoTranslate: f.alsoTranslate.checked,
+    platforms: [...f.querySelectorAll('[name=platforms]:checked')].map(cb => cb.value)
+  };
+  if (!payload.brief) { $('aiMsg').textContent = 'Brif yaz.'; return; }
+  if (!payload.platforms.length) { $('aiMsg').textContent = 'En az bir platform seç.'; return; }
+  $('aiMsg').textContent = 'Yapay zekâ yazıyor… (10-40 saniye sürebilir)';
+  const done = busy($('aiSubmit'), 'Üretiliyor…');
+  try {
+    const res = await api('generate', payload);
+    hide('aiModal');
+    toast(`${res.created.length} taslak oluşturuldu.${res.translateError ? ' Çeviri yapılamadı: ' + (AI_ERRORS[res.translateError] || '') : ''}`);
+    $('fStatus').value = 'draft';
+    setView('list');
+    await refresh(); refreshAiStatus();
+  } catch (err) {
+    $('aiMsg').textContent = errorText(err);
+  } finally { done(); }
+});
 
 async function doTransition(action, extra = {}) {
   const c = current.content;
@@ -405,6 +548,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') document.que
 document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
 ['fSearch', 'fStatus', 'fLang', 'fPlatform'].forEach(id => $(id).addEventListener('input', renderCards));
 $('newBtn').addEventListener('click', () => openEditor(null));
+$('aiBtn').addEventListener('click', openAi);
 $('calPrev').addEventListener('click', () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); renderCalendar(); });
 $('calNext').addEventListener('click', () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); renderCalendar(); });
 

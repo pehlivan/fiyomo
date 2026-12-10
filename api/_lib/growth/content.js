@@ -119,6 +119,8 @@ function serialize(id, d) {
   for (const k of ['createdAt', 'updatedAt', 'scheduledAt', 'submittedAt']) out[k] = millis(d[k]);
   if (d.approval) out.approval = { ...d.approval, at: millis(d.approval.at) };
   if (d.rejection) out.rejection = { ...d.rejection, at: millis(d.rejection.at) };
+  if (d.quality) out.quality = { ...d.quality, at: millis(d.quality.at) };
+  if (d.aiMeta) out.aiMeta = { ...d.aiMeta, at: millis(d.aiMeta.at) };
   return out;
 }
 
@@ -142,12 +144,14 @@ export function createGrowthStore({ db, FieldValue, Timestamp, admins = new Set(
     if (!Number.isInteger(expected) || expected !== data.version) throw new GrowthError('conflict', 409);
   }
 
-  async function create(uid, input) {
+  // opts.source: 'manual' | 'ai'; opts.aiMeta: üretim bilgisi (model, istem özeti). Her zaman TASLAK oluşur.
+  async function create(uid, input, opts = {}) {
     const fields = sanitizeFields(input);
     const ref = contentCol.doc();
     await db.runTransaction(async tx => {
       tx.set(ref, {
-        ...fields, status: 'draft', version: 1, contentHash: contentHash(fields), source: 'manual',
+        ...fields, status: 'draft', version: 1, contentHash: contentHash(fields),
+        source: opts.source === 'ai' ? 'ai' : 'manual', aiMeta: opts.aiMeta || null,
         quality: null, experimentId: null, approval: null, rejection: null, scheduledAt: null,
         createdBy: uid, updatedBy: uid, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()
       });
@@ -230,6 +234,25 @@ export function createGrowthStore({ db, FieldValue, Timestamp, admins = new Set(
     return get(id);
   }
 
+  // Kalite puanı (Faz 2) puanlanan içerik özetine bağlanır. Puan yalnızca bilgi amaçlıdır:
+  // durumu, sürümü ve onayı DEĞİŞTİRMEZ. Puanlama sürerken içerik değiştiyse puan atılır.
+  async function setQuality(uid, id, scoredHash, quality) {
+    await db.runTransaction(async tx => {
+      const { ref, data } = await load(tx, id);
+      if (data.contentHash !== scoredHash) throw new GrowthError('conflict', 409);
+      tx.update(ref, { quality: { ...quality, contentHash: scoredHash, by: uid, at: Timestamp.fromMillis(now()) } });
+      audit(tx, { action: 'score', contentId: id, uid, from: data.status, to: data.status, version: data.version, extra: { overall: quality.overall } });
+    });
+    return get(id);
+  }
+
+  async function raw(id) {
+    if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new GrowthError('not_found', 404);
+    const snap = await contentCol.doc(id).get();
+    if (!snap.exists) throw new GrowthError('not_found', 404);
+    return { id: snap.id, ...snap.data() };
+  }
+
   async function get(id) {
     if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new GrowthError('not_found', 404);
     const ref = contentCol.doc(id);
@@ -257,7 +280,7 @@ export function createGrowthStore({ db, FieldValue, Timestamp, admins = new Set(
     return { items, counts };
   }
 
-  return { create, update, transition, get, list };
+  return { create, update, transition, get, list, setQuality, raw };
 }
 
 export function meta() {
