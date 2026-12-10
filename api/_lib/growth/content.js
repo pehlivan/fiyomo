@@ -20,7 +20,7 @@ export const STATUSES = ['draft', 'in_review', 'approved', 'scheduled', 'publish
 const EDITABLE = new Set(['draft', 'in_review', 'approved', 'scheduled', 'rejected', 'failed']);
 const CANCELLABLE = new Set(['draft', 'in_review', 'approved', 'scheduled', 'rejected', 'failed']);
 const PUBLISHABLE = new Set(['approved', 'scheduled']);
-const LIMITS = { title: 120, caption: 2200, hashtags: 30, hashtag: 60, media: 10, url: 1000, notes: 1000, note: 500 };
+const LIMITS = { title: 120, caption: 2200, hashtags: 30, hashtag: 60, media: 10, url: 1000, notes: 1000, note: 500, scenes: 8, sceneText: 150, sceneVisual: 400 };
 const MAX_SCHEDULE_MS = 365 * 86400000;
 
 export const COL = {
@@ -88,15 +88,31 @@ export function sanitizeFields(input = {}) {
     if (typeof input.translationOf !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(input.translationOf)) throw invalid('translationOf');
     translationOf = input.translationOf;
   }
-  return { title, kind, platforms, language, goal, caption, hashtags, mediaUrls, notes, translationOf };
+
+  // Video senaryosu: sahne sahne süre, ekran yazısı ve görsel tarifi (yayınlanacak videonun girdisi).
+  const rawScenes = input.scenes == null ? [] : input.scenes;
+  if (!Array.isArray(rawScenes) || rawScenes.length > LIMITS.scenes) throw invalid('scenes');
+  const scenes = rawScenes.map(s => {
+    if (!s || typeof s !== 'object') throw invalid('scenes');
+    const seconds = Number(s.seconds);
+    if (!Number.isInteger(seconds) || seconds < 1 || seconds > 15) throw invalid('scenes');
+    const text = str(s.text, LIMITS.sceneText, 'scenes');
+    const visual = str(s.visual, LIMITS.sceneVisual, 'scenes');
+    if (!text && !visual) throw invalid('scenes');
+    return { seconds, text, visual };
+  });
+  return { title, kind, platforms, language, goal, caption, hashtags, mediaUrls, notes, translationOf, scenes };
 }
 
 // Onayın bağlandığı içerik özeti. Yalnızca yayınlanacak alanlar dahildir (iç not hariç).
+// Senaryo yalnızca doluysa eklenir; böylece senaryosuz eski içeriklerin özeti ve onayı değişmez.
 export function contentHash(c) {
-  const canonical = JSON.stringify([
+  const parts = [
     c.title || '', c.kind || '', [...(c.platforms || [])].sort(), c.language || '', c.goal || '',
     c.caption || '', c.hashtags || [], c.mediaUrls || []
-  ]);
+  ];
+  if (c.scenes?.length) parts.push(c.scenes.map(s => [s.seconds, s.text || '', s.visual || '']));
+  const canonical = JSON.stringify(parts);
   return createHash('sha256').update(canonical, 'utf8').digest('hex');
 }
 

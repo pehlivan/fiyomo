@@ -3,6 +3,9 @@
   "installCommand": "npm ci",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "functions": {
+    "api/growth.js": { "maxDuration": 300 }
+  },
   "headers": [
     {
       "source": "/growth/(.*)",
