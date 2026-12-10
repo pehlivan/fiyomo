@@ -1,8 +1,8 @@
-// FIYOMO Growth Engine — yapay zekâ içerik üretimi, çeviri ve kalite puanı (Faz 2).
+// FIYOMO Growth Engine — yapay zekâ içerik üretimi, senaryo, kendini düzeltme, çeviri ve kalite puanı.
 //
 // Yalnızca sunucuda çalışır. ANTHROPIC_API_KEY Vercel ortam değişkenindedir, tarayıcıya gitmez.
-// Üretilen her şey TASLAK olarak kaydedilir; yapay zekâ hiçbir içeriği onaya göndermez,
-// onaylamaz veya yayınlamaz. Kalite puanı yalnızca bilgidir, onayın yerine geçmez.
+// Yapay zekâ içerik yazar, puanlar ve kendi eleştirisine göre düzeltir; en iyi sürümü onaya
+// GÖNDEREBİLİR ama hiçbir içeriği onaylamaz veya yayınlamaz. Onay her zaman yöneticidedir.
 // Kullanıcı verisi (ad, e-posta, mesaj) modele gönderilmez.
 
 import Anthropic from '@anthropic-ai/sdk';
@@ -15,7 +15,7 @@ const BRIEF_MAX = 1500;
 let cachedClient = null;
 function defaultClient() {
   if (!process.env.ANTHROPIC_API_KEY) return null;
-  cachedClient ||= new Anthropic({ timeout: 90_000, maxRetries: 1 });
+  cachedClient ||= new Anthropic({ timeout: 120_000, maxRetries: 1 });
   return cachedClient;
 }
 
@@ -37,6 +37,18 @@ Hard rules (never break them):
 - Do not include personal data, phone numbers or links other than fiyomo.com.
 - No discriminatory, sexual or unsafe content. Do not pressure people to meet strangers privately.
 - Respect platform norms: Instagram caption at most 2200 characters, 3-8 relevant hashtags (never more than 30); TikTok and YouTube Shorts captions short and hook-first.
+- The only slogan is exactly "Don't Watch Alone." (keep it in English in every language). Never invent other slogans or taglines such as "Find your movie friend".
+- The meeting place is always the cinema (lobby, foyer, the seats, inside the venue right after the film). Never suggest moving the meetup elsewhere (cafe, bar, home, a walk).
+- Links in Instagram, TikTok and YouTube Shorts captions are not clickable: the call to action is "link in bio" (Turkish: "profildeki linkten"), never a bare URL as the main CTA.
+- End every caption with one short question that invites comments.
+- Hashtags must be specific and relevant (for example istanbulsinema, sinemasever, filmgecesi, istanbul, the film title); avoid generic ones like newfriends, love, instagood.
+
+Writing style:
+- Hook first: the first line must stop the scroll on its own.
+- Keep Reels/Shorts/TikTok captions short (about 2-5 short lines before the question and hashtags).
+- Internal titles are plain and short (what the post is about), with no labels such as "Hook:" and no "|" separators.
+
+Video posts (reel, short, video, story): also write a scene-by-scene script of 3-5 scenes, 2-5 seconds each (8-20 seconds in total). Each scene has on-screen text (very short, about 8 words at most, in the post language) and a visual description in English for an image generator: an original, photorealistic scene with fictional adult characters (no real or famous people, no film posters, stills, logos or trademarks), Istanbul cinema atmosphere, vertical 9:16 framing. The last scene carries the FIYOMO call to action and "Don't Watch Alone.". For other formats return an empty scene list.
 
 Language:
 - "en": natural, idiomatic English.
@@ -47,11 +59,13 @@ Hashtags: return them without the "#" sign, letters, digits and underscores only
 const S = (props, required = Object.keys(props)) => ({ type: 'object', properties: props, required, additionalProperties: false });
 const STR = { type: 'string' };
 const STRS = { type: 'array', items: STR };
-const POST = S({ title: STR, caption: STR, hashtags: STRS, rationale: STR });
+const SCENES = { type: 'array', items: S({ seconds: { type: 'integer' }, text: STR, visual: STR }) };
+const POST = S({ title: STR, caption: STR, hashtags: STRS, scenes: SCENES, rationale: STR });
 const SCORE_ITEM = S({ score: { type: 'integer' }, reason: STR });
 export const SCHEMAS = {
   generate: S({ variants: { type: 'array', items: POST } }),
-  translate: S({ items: { type: 'array', items: S({ title: STR, caption: STR, hashtags: STRS }) } }),
+  improve: S({ title: STR, caption: STR, hashtags: STRS, scenes: SCENES, changes: STRS }),
+  translate: S({ items: { type: 'array', items: S({ title: STR, caption: STR, hashtags: STRS, scenes: SCENES }) } }),
   score: S({
     originality: SCORE_ITEM, brand_fit: SCORE_ITEM, engagement: SCORE_ITEM, goal_fit: SCORE_ITEM,
     summary: STR, suggestions: STRS, risks: STRS
@@ -75,9 +89,20 @@ const clamp = n => Math.max(0, Math.min(100, Math.round(Number(n) || 0)));
 const cleanTag = t => String(t || '').replace(/^#+/, '').replace(/[^\p{L}\p{N}_]/gu, '').slice(0, 60);
 const cleanTags = arr => [...new Set((Array.isArray(arr) ? arr : []).map(cleanTag).filter(Boolean))].slice(0, 30);
 const cut = (s, n) => String(s || '').trim().slice(0, n);
+const VIDEO_KINDS = new Set(['reel', 'short', 'video', 'story']);
+export const isVideo = kind => VIDEO_KINDS.has(kind);
+const CRITERIA = ['originality', 'brandFit', 'engagement', 'goalFit'];
+
+// Model çıktısındaki sahneleri sanitizeFields sınırlarına uydurur.
+export function cleanScenes(arr) {
+  return (Array.isArray(arr) ? arr : []).slice(0, 8).map(s => ({
+    seconds: Math.min(15, Math.max(1, Math.round(Number(s?.seconds) || 3))),
+    text: cut(s?.text, 150), visual: cut(s?.visual, 400)
+  })).filter(s => s.text || s.visual);
+}
 
 export function createAi({ client = defaultClient(), model = AI_MODEL } = {}) {
-  async function callJson({ task, user, schema, effort = 'medium', maxTokens = 6000 }) {
+  async function callJson({ task, user, schema, effort = 'medium', maxTokens = 8000 }) {
     if (!client) throw new GrowthError('ai_not_configured', 503);
     let response;
     try {
@@ -122,7 +147,7 @@ export function createAi({ client = defaultClient(), model = AI_MODEL } = {}) {
     const user = [
       `Write ${count} distinct variant(s) of one social media post.`,
       `Language: ${language} (${LANGUAGES[language]})`,
-      `Format: ${kind}`,
+      `Format: ${kind}${isVideo(kind) ? ' (video: include the scene-by-scene script)' : ' (not a video: return an empty scene list)'}`,
       `Platforms: ${platforms.join(', ')}`,
       `Marketing goal: ${goal}`,
       tone ? `Tone notes: ${tone}` : '',
@@ -130,15 +155,16 @@ export function createAi({ client = defaultClient(), model = AI_MODEL } = {}) {
       'Brief from the FIYOMO team:',
       '<brief>', brief, '</brief>',
       '',
-      'For each variant return: title (short internal name, max 80 chars), caption (the post text, hook first),',
-      'hashtags (3-8, no "#"), rationale (one sentence in Turkish explaining the angle, for the team).',
+      'For each variant return: title (plain short internal name, max 80 chars), caption (hook first, ends with a comment question),',
+      'hashtags (3-8, specific, no "#"), scenes, rationale (one sentence in Turkish explaining the angle, for the team).',
       'Make the variants genuinely different angles, not rewordings.'
     ].filter(l => l !== '').join('\n');
 
-    const { data, usage, model: used } = await callJson({ task: 'generate', user, schema: SCHEMAS.generate });
+    const { data, usage, model: used } = await callJson({ task: 'generate', user, schema: SCHEMAS.generate, maxTokens: 12000 });
     const variants = (Array.isArray(data.variants) ? data.variants : []).slice(0, count).map(v => ({
       fields: {
         title: cut(v.title, 120) || 'AI taslağı', caption: cut(v.caption, 2200), hashtags: cleanTags(v.hashtags),
+        scenes: isVideo(kind) ? cleanScenes(v.scenes) : [],
         language, kind, goal, platforms, mediaUrls: [], notes: cut(v.rationale ? `AI gerekçesi: ${v.rationale}` : '', 1000)
       },
       rationale: cut(v.rationale, 500)
@@ -147,17 +173,44 @@ export function createAi({ client = defaultClient(), model = AI_MODEL } = {}) {
     return { variants, usage, model: used, brief: cut(brief, 500) };
   }
 
-  // İçerikleri hedef dile uyarlar (birebir çeviri değil). items: [{title, caption, hashtags}]
+  // Kalite puanının önerilerini ve risklerini uygulayarak taslağı yeniden yazar.
+  async function improve(c, quality) {
+    const weakest = CRITERIA.map(k => ({ criterion: k, ...(quality[k] || {}) })).sort((a, b) => (a.score || 0) - (b.score || 0)).slice(0, 2);
+    const user = [
+      'Rewrite this draft so that it fixes every risk and applies every suggestion from the review below, while keeping its core angle.',
+      'Follow all hard rules and the writing style. Keep the same language, format, platforms and goal.',
+      isVideo(c.kind) ? 'Images/video will be generated automatically from the scene script, so do not add notes about missing media; improve the script instead.' : '',
+      'Return the full improved post plus "changes": 2-5 short points in Turkish describing what you changed.',
+      `Language: ${c.language}; format: ${c.kind}; platforms: ${(c.platforms || []).join(', ')}; goal: ${c.goal}`,
+      '<draft>', JSON.stringify({ title: c.title, caption: c.caption, hashtags: c.hashtags, scenes: c.scenes || [] }), '</draft>',
+      '<review>', JSON.stringify({ overall: quality.overall, summary: quality.summary, suggestions: quality.suggestions, risks: quality.risks, weakest }), '</review>'
+    ].filter(Boolean).join('\n');
+    const { data, usage, model: used } = await callJson({ task: 'improve', user, schema: SCHEMAS.improve, maxTokens: 10000 });
+    return {
+      fields: {
+        title: cut(data.title, 120) || c.title, caption: cut(data.caption, 2200), hashtags: cleanTags(data.hashtags),
+        scenes: isVideo(c.kind) ? cleanScenes(data.scenes) : []
+      },
+      changes: (Array.isArray(data.changes) ? data.changes : []).slice(0, 5).map(s => cut(s, 200)).filter(Boolean),
+      usage, model: used
+    };
+  }
+
+  // İçerikleri hedef dile uyarlar (birebir çeviri değil). items: [{title, caption, hashtags, scenes, kind}]
   async function translate(items, target) {
     if (!Object.hasOwn(LANGUAGES, target)) throw new GrowthError('invalid', 400, 'language');
     const user = [
       `Adapt these social media posts into ${LANGUAGES[target]} (${target}). Keep the meaning, angle and length; make it sound native, not translated.`,
       'Return the same number of items in the same order. Hashtags: adapt or keep brand tags like fiyomo.',
-      '<posts>', JSON.stringify(items.map(i => ({ title: i.title, caption: i.caption, hashtags: i.hashtags }))), '</posts>'
+      'Scenes: translate the on-screen text only; keep seconds and the English visual descriptions unchanged.',
+      '<posts>', JSON.stringify(items.map(i => ({ title: i.title, caption: i.caption, hashtags: i.hashtags, scenes: i.scenes || [] }))), '</posts>'
     ].join('\n');
-    const { data, usage, model: used } = await callJson({ task: 'translate', user, schema: SCHEMAS.translate, effort: 'low' });
+    const { data, usage, model: used } = await callJson({ task: 'translate', user, schema: SCHEMAS.translate, effort: 'low', maxTokens: 12000 });
     const out = (Array.isArray(data.items) ? data.items : []).slice(0, items.length)
-      .map(i => ({ title: cut(i.title, 120), caption: cut(i.caption, 2200), hashtags: cleanTags(i.hashtags) }));
+      .map((i, n) => ({
+        title: cut(i.title, 120), caption: cut(i.caption, 2200), hashtags: cleanTags(i.hashtags),
+        scenes: isVideo(items[n].kind) ? cleanScenes(i.scenes) : []
+      }));
     if (out.length !== items.length) throw new GrowthError('ai_error', 502);
     return { items: out, usage, model: used };
   }
@@ -165,13 +218,14 @@ export function createAi({ client = defaultClient(), model = AI_MODEL } = {}) {
   // Yayın öncesi kalite puanı: özgünlük, marka uyumu, etkileşim potansiyeli, pazarlama amacına uygunluk.
   async function score(c) {
     const user = [
-      'Score this draft before publication. Be a strict, honest reviewer; 70+ means ready, below 50 means rework.',
-      'Criteria (0-100 each): originality (fresh, not generic), brand_fit (FIYOMO tone and hard rules),',
-      'engagement (hook, clarity, shareability on the given platforms), goal_fit (serves the marketing goal).',
+      'Score this draft before publication. Be a strict, honest reviewer; 80+ means ready to publish, below 50 means rework.',
+      'Criteria (0-100 each): originality (fresh, not generic), brand_fit (FIYOMO tone, hard rules and writing style),',
+      'engagement (hook, clarity, comment question, shareability on the given platforms), goal_fit (serves the marketing goal).',
+      isVideo(c.kind) ? 'Images/video are generated automatically later from the scene script: judge the script and on-screen texts, do not penalize missing media.' : '',
       'Write reason, summary, suggestions (max 4, concrete) and risks (rule or safety problems; empty if none) in Turkish.',
       `Language: ${c.language}; format: ${c.kind}; platforms: ${(c.platforms || []).join(', ')}; goal: ${c.goal}`,
-      '<draft>', JSON.stringify({ title: c.title, caption: c.caption, hashtags: c.hashtags, media_count: (c.mediaUrls || []).length }), '</draft>'
-    ].join('\n');
+      '<draft>', JSON.stringify({ title: c.title, caption: c.caption, hashtags: c.hashtags, scenes: c.scenes || [], media_count: (c.mediaUrls || []).length }), '</draft>'
+    ].filter(Boolean).join('\n');
     const { data, usage, model: used } = await callJson({ task: 'score', user, schema: SCHEMAS.score });
     const part = k => ({ score: clamp(data[k]?.score), reason: cut(data[k]?.reason, 400) });
     const q = { originality: part('originality'), brandFit: part('brand_fit'), engagement: part('engagement'), goalFit: part('goal_fit') };
@@ -188,13 +242,17 @@ export function createAi({ client = defaultClient(), model = AI_MODEL } = {}) {
     };
   }
 
-  return { generate, translate, score, configured: !!client };
+  return { generate, improve, translate, score, configured: !!client };
 }
 
-// Günlük yapay zekâ isteği sınırı (krediyi korumak için). Varsayılan 60, GROWTH_AI_DAILY_LIMIT ile değişir.
+// Kendini düzelten döngü ayarları: hedef puan ve en fazla düzeltme turu.
+export const TARGET_SCORE = 80;
+export const MAX_IMPROVE_ROUNDS = 2;
+
+// Günlük yapay zekâ isteği sınırı (krediyi korumak için). Varsayılan 150, GROWTH_AI_DAILY_LIMIT ile değişir.
 export function dailyLimit() {
   const n = Number(process.env.GROWTH_AI_DAILY_LIMIT);
-  return Number.isInteger(n) && n > 0 ? n : 60;
+  return Number.isInteger(n) && n > 0 ? n : 150;
 }
 export function istanbulDay(ms = Date.now()) {
   return new Date(ms + 3 * 3600000).toISOString().slice(0, 10);

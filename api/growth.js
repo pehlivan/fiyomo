@@ -10,7 +10,7 @@
 import { getAdmin } from './_lib/admin.js';
 import { parseAdmins } from './admin-stats.js';
 import { createGrowthStore, GrowthError, meta, LANGUAGES } from './_lib/growth/content.js';
-import { createAi, reserveAiCall, recordAiUsage, aiUsageToday } from './_lib/growth/ai.js';
+import { createAi, reserveAiCall, recordAiUsage, aiUsageToday, TARGET_SCORE, MAX_IMPROVE_ROUNDS } from './_lib/growth/ai.js';
 
 async function withAiCall(deps, fn) {
   const ref = await reserveAiCall(deps.db, deps.FieldValue, deps.aiLimit ? { limit: deps.aiLimit } : {});
@@ -19,6 +19,37 @@ async function withAiCall(deps, fn) {
   return result;
 }
 const aiMeta = (deps, task, model, extra = {}) => ({ task, model, at: deps.Timestamp.now(), ...extra });
+
+// Kendini düzelten döngü: puanla → hedefin altındaysa önerileri uygula → yeniden puanla.
+// En yüksek puanlı sürüm döner. Bir tur hata verirse o ana kadarki en iyi sürümle devam edilir.
+async function polish(deps, fields) {
+  let current = { fields, quality: (await withAiCall(deps, () => deps.ai.score(fields))).quality };
+  let best = current;
+  const rounds = [{ overall: current.quality.overall, changes: [] }];
+  for (let i = 0; i < MAX_IMPROVE_ROUNDS && best.quality.overall < TARGET_SCORE; i++) {
+    try {
+      const imp = await withAiCall(deps, () => deps.ai.improve({ ...current.fields }, current.quality));
+      const nextFields = { ...current.fields, ...imp.fields };
+      const { quality } = await withAiCall(deps, () => deps.ai.score(nextFields));
+      current = { fields: nextFields, quality };
+      rounds.push({ overall: quality.overall, changes: imp.changes });
+      if (quality.overall > best.quality.overall) best = current;
+    } catch (error) {
+      if (error instanceof GrowthError && error.code === 'ai_daily_limit') break;
+      if (error instanceof GrowthError && error.code.startsWith('ai_')) break;
+      throw error;
+    }
+  }
+  return { ...best, rounds };
+}
+
+// İçeriği kaydeder, puanını bağlar ve (istenirse) onaya gönderir. Onaylamaz, yayınlamaz.
+async function saveScored(store, uid, fields, quality, meta, submit) {
+  let { content } = await store.create(uid, fields, { source: 'ai', aiMeta: meta });
+  ({ content } = await store.setQuality(uid, content.id, content.contentHash, quality));
+  if (submit) ({ content } = await store.transition(uid, content.id, content.version, 'submit'));
+  return content;
+}
 
 export async function dispatch(store, uid, body, deps = {}) {
   const { action } = body;
@@ -37,13 +68,21 @@ export async function dispatch(store, uid, body, deps = {}) {
       return { configured: !!deps.ai?.configured, usage: await aiUsageToday(deps.db) };
 
     case 'generate': {
+      // 1) Taslakları yaz, 2) her birini paralel olarak puanla ve gerekirse kendisi düzeltsin,
+      // 3) en iyi sürümü puanıyla kaydet ve onaya gönder. Onay ve yayın her zaman yöneticide.
+      const submit = body.autoSubmit !== false;
       const gen = await withAiCall(deps, () => deps.ai.generate(body));
+      const results = await Promise.allSettled(gen.variants.map(v => polish(deps, v.fields)));
+      const ok = results.filter(r => r.status === 'fulfilled').map(r => r.value);
+      if (!ok.length) throw results[0].reason;
       const created = [];
-      for (const v of gen.variants) {
-        const { content } = await store.create(uid, v.fields, { source: 'ai', aiMeta: aiMeta(deps, 'generate', gen.model, { brief: gen.brief }) });
-        created.push(content);
+      for (const p of ok) {
+        created.push(await saveScored(store, uid, p.fields, p.quality,
+          aiMeta(deps, 'generate', gen.model, { brief: gen.brief, rounds: p.rounds }), submit));
       }
-      // İsteğe bağlı: diğer dildeki uyarlamalar, asıl taslağa bağlı ayrı taslaklar olarak.
+      const failed = results.length - ok.length;
+
+      // İsteğe bağlı: diğer dildeki uyarlamalar; her biri bir kez puanlanır ve asıl içeriğe bağlanır.
       const target = body.alsoTranslate ? Object.keys(LANGUAGES).find(l => l !== created[0].language) : null;
       let translateError = null;
       if (target) {
@@ -52,19 +91,33 @@ export async function dispatch(store, uid, body, deps = {}) {
           const tr = await withAiCall(deps, () => deps.ai.translate(originals, target));
           for (let i = 0; i < originals.length; i++) {
             const src = originals[i];
-            const { content } = await store.create(uid, {
-              ...src, ...tr.items[i], language: target, translationOf: src.id, notes: ''
-            }, { source: 'ai', aiMeta: aiMeta(deps, 'translate', tr.model, { from: src.id }) });
-            created.push(content);
+            const fields = { ...src, ...tr.items[i], language: target, translationOf: src.id, notes: '' };
+            const { quality } = await withAiCall(deps, () => deps.ai.score(fields));
+            created.push(await saveScored(store, uid, fields, quality, aiMeta(deps, 'translate', tr.model, { from: src.id }), submit));
           }
         } catch (error) {
-          // Asıl taslaklar kaydedildi; çeviri başarısızsa bunu bildiririz, işlemi düşürmeyiz.
+          // Asıl içerikler kaydedildi; çeviri başarısızsa bunu bildiririz, işlemi düşürmeyiz.
           translateError = error instanceof GrowthError ? error.code : 'ai_error';
         }
       }
-      return { created: created.map(c => c.id), translateError, usage: await aiUsageToday(deps.db) };
+      return { created: created.map(c => c.id), submitted: submit, failed, translateError, usage: await aiUsageToday(deps.db) };
     }
 
+    // Mevcut bir içeriğe puanın önerilerini uygular (gerekirse önce puanlar). Onay varsa düşer;
+    // içerik onay bekliyorduysa düzeltilmiş hali yeniden onaya gönderilir.
+    case 'improve': {
+      const c = await store.raw(body.id);
+      if (!['draft', 'in_review', 'rejected', 'approved', 'scheduled'].includes(c.status)) throw new GrowthError('state', 409);
+      const wasInReview = c.status === 'in_review';
+      let quality = c.quality && c.quality.contentHash === c.contentHash ? c.quality : (await withAiCall(deps, () => deps.ai.score(c))).quality;
+      const imp = await withAiCall(deps, () => deps.ai.improve(c, quality));
+      const fields = { ...c, ...imp.fields, notes: c.notes };
+      ({ quality } = await withAiCall(deps, () => deps.ai.score(fields)));
+      let { content } = await store.update(uid, c.id, c.version, fields);
+      ({ content } = await store.setQuality(uid, content.id, content.contentHash, { ...quality, changes: imp.changes }));
+      if (wasInReview && content.status === 'draft') await store.transition(uid, content.id, content.version, 'submit');
+      return store.get(c.id);
+    }
     case 'translate': {
       const src = await store.raw(body.id);
       const target = body.target;

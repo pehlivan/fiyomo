@@ -24,7 +24,7 @@ const L = {
   platform: { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', meta_ads: 'Meta Reklam' },
   kind: { post: 'Gönderi', carousel: 'Kaydırmalı', reel: 'Reels', story: 'Hikâye', short: 'Shorts', video: 'Video', ad: 'Reklam' },
   goal: { awareness: 'Bilinirlik', signup: 'Kayıt', engagement: 'Etkileşim', retention: 'Elde tutma' },
-  action: { create: 'Oluşturuldu', update: 'Düzenlendi', submit: 'Onaya gönderildi', approve: 'Onaylandı', reject: 'Reddedildi', schedule: 'Takvime alındı', unschedule: 'Takvimden çıkarıldı', cancel: 'İptal edildi', score: 'Kalite puanı alındı' },
+  action: { create: 'Oluşturuldu', update: 'Düzenlendi', submit: 'Onaya gönderildi', approve: 'Onaylandı', reject: 'Reddedildi', schedule: 'Takvime alındı', unschedule: 'Takvimden çıkarıldı', cancel: 'İptal edildi', score: 'Kalite puanı alındı', improve: 'AI önerileri uygulandı' },
   field: { title: 'Başlık', kind: 'Tür', language: 'Dil', goal: 'Amaç', platforms: 'Platformlar', caption: 'Metin', hashtags: "Hashtag'ler", mediaUrls: 'Medya bağlantıları', notes: 'İç not', note: 'Not', scheduledAt: 'Tarih', translationOf: 'Çeviri', brief: 'Brif' },
   quality: [['originality', 'Özgünlük'], ['brandFit', 'Marka uyumu'], ['engagement', 'Etkileşim potansiyeli'], ['goalFit', 'Amaca uygunluk']]
 };
@@ -164,7 +164,7 @@ function filtered() {
   return items.filter(c => (!st || c.status === st) && (!lang || c.language === lang) && (!plat || c.platforms.includes(plat))
     && (!q || (c.title + ' ' + c.caption).toLocaleLowerCase('tr').includes(q)));
 }
-function qClass(n) { return n >= 70 ? 'good' : n >= 50 ? 'mid' : 'low'; }
+function qClass(n) { return n >= 80 ? 'good' : n >= 60 ? 'mid' : 'low'; }
 function pill(status) { return el('span', 'pill s-' + status, L.status[status] || status); }
 function card(c) {
   const b = el('button', 'card');
@@ -278,7 +278,17 @@ function renderDetail() {
   if (c.status === 'rejected' && c.rejection) parts.push(el('p', 'warn-line bad', `Reddedildi: ${c.rejection.note}`));
   if (c.approval && (c.status === 'approved' || c.status === 'scheduled')) parts.push(el('p', 'warn-line ok', `Onaylandı · ${fmtDate(c.approval.at)}${c.approval.note ? ' · ' + c.approval.note : ''}`));
   parts.push(facts, preview);
+  if (c.scenes?.length) parts.push(scenesBox(c.scenes));
   if (c.notes) parts.push(el('p', 'notes', 'İç not: ' + c.notes));
+  if (c.aiMeta?.rounds?.length > 1) {
+    const r = c.aiMeta.rounds;
+    const box = el('section', 'rounds');
+    box.append(el('h3', null, `AI kendini düzeltti: puan ${r.map(x => x.overall).join(' → ')}`));
+    const ul = el('ul');
+    r.slice(1).forEach((x, i) => x.changes.forEach(ch => ul.append(el('li', null, `Tur ${i + 1}: ${ch}`))));
+    box.append(ul);
+    parts.push(box);
+  }
   parts.push(qualityBox(c));
 
   const acts = el('div', 'actions');
@@ -312,13 +322,53 @@ function renderDetail() {
   box.replaceChildren(...parts);
 }
 
-// ───── Kalite puanı ve yapay zekâ ─────
+// ───── Senaryo, kalite puanı ve yapay zekâ ─────
+function scenesBox(scenes) {
+  const box = el('section', 'scenes');
+  const total = scenes.reduce((s, x) => s + x.seconds, 0);
+  box.append(el('h3', null, `Video senaryosu · ${scenes.length} sahne · ${total} sn`));
+  const ol = el('ol', 'scene-list');
+  scenes.forEach(s => {
+    const li = el('li');
+    const head = el('div', 'scene-head');
+    head.append(el('span', 'scene-sec', `${s.seconds} sn`), el('strong', null, s.text || '—'));
+    li.append(head);
+    if (s.visual) li.append(el('p', 'scene-visual', s.visual));
+    ol.append(li);
+  });
+  box.append(ol, el('p', 'muted small', 'Görsel ve video bu senaryodan otomatik üretilecek (sonraki adım).'));
+  return box;
+}
+const scenesToText = scenes => (scenes || []).map(s => `${s.seconds} | ${s.text} | ${s.visual}`).join('\n');
+function textToScenes(text) {
+  return text.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+    const [sec, txt = '', ...vis] = l.split('|').map(x => x.trim());
+    return { seconds: Math.min(15, Math.max(1, parseInt(sec, 10) || 3)), text: txt, visual: vis.join(' | ') };
+  });
+}
+async function improveContent(c, btn) {
+  const done = busy(btn, 'Öneriler uygulanıyor…');
+  try {
+    current = await api('improve', { id: c.id });
+    const q = current.content.quality;
+    toast(`Öneriler uygulandı. Yeni puan: ${q?.overall ?? '—'}.`);
+    renderDetail();
+    refresh(); refreshAiStatus();
+  } catch (e) {
+    done();
+    toast(errorText(e));
+    if (e.code === 'conflict') openDetail(c.id);
+  }
+}
 function qualityBox(c) {
   const box = el('section', 'quality');
   const head = el('div', 'quality-head');
   head.append(el('h3', null, 'Kalite puanı'));
   const canScore = !['cancelled', 'published', 'publishing'].includes(c.status);
-  if (canScore) head.append(actionBtn(c.quality ? '✨ Yeniden puanla' : '✨ Kalite puanı al', 'light small', ev => scoreContent(c, ev.currentTarget)));
+  const btns = el('div', 'quality-btns');
+  if (canScore && c.quality && (c.quality.suggestions?.length || c.quality.risks?.length)) btns.append(actionBtn('✨ Önerileri uygula', 'ai small', ev => improveContent(c, ev.currentTarget)));
+  if (canScore) btns.append(actionBtn(c.quality ? 'Yeniden puanla' : '✨ Kalite puanı al', 'light small', ev => scoreContent(c, ev.currentTarget)));
+  head.append(btns);
   box.append(head);
   const q = c.quality;
   if (!q) {
@@ -326,7 +376,7 @@ function qualityBox(c) {
     return box;
   }
   const top = el('div', 'q-overall ' + qClass(q.overall));
-  top.append(el('span', 'q-num', String(q.overall)), el('span', null, q.overall >= 70 ? 'Yayına hazır görünüyor' : q.overall >= 50 ? 'İyileştirilebilir' : 'Yeniden çalışılmalı'));
+  top.append(el('span', 'q-num', String(q.overall)), el('span', null, q.overall >= 80 ? 'Yayına hazır görünüyor' : q.overall >= 60 ? 'İyileştirilebilir' : 'Yeniden çalışılmalı'));
   box.append(top);
   L.quality.forEach(([k, label]) => {
     const item = q[k] || { score: 0, reason: '' };
@@ -341,6 +391,12 @@ function qualityBox(c) {
     if (item.reason) box.append(el('p', 'q-reason', item.reason));
   });
   if (q.summary) box.append(el('p', 'q-summary', q.summary));
+  if (q.changes?.length) {
+    box.append(el('h4', null, 'Son düzeltmede değişenler'));
+    const ul = el('ul', 'q-sugg');
+    q.changes.forEach(s => ul.append(el('li', null, s)));
+    box.append(ul);
+  }
   if (q.risks?.length) {
     const ul = el('ul', 'q-risks');
     q.risks.forEach(r => ul.append(el('li', null, '⚠ ' + r)));
@@ -386,7 +442,7 @@ function openAi() {
   const f = $('aiForm');
   f.reset();
   f.language.value = meta.defaultLanguage;
-  f.kind.value = 'reel'; f.goal.value = 'signup'; f.count.value = '3';
+  f.kind.value = 'reel'; f.goal.value = 'signup'; f.count.value = '2'; f.autoSubmit.checked = true;
   f.querySelectorAll('[name=platforms]').forEach(cb => { cb.checked = cb.value === 'instagram'; });
   $('briefCount').textContent = `0 / 1500`;
   $('aiMsg').textContent = aiStatus && !aiStatus.configured ? AI_ERRORS.ai_not_configured : '';
@@ -399,19 +455,21 @@ $('aiForm').addEventListener('submit', async e => {
   const f = e.target;
   const payload = {
     brief: f.brief.value.trim(), language: f.language.value, kind: f.kind.value, goal: f.goal.value,
-    count: Number(f.count.value), tone: f.tone.value.trim(), alsoTranslate: f.alsoTranslate.checked,
+    count: Number(f.count.value), tone: f.tone.value.trim(), alsoTranslate: f.alsoTranslate.checked, autoSubmit: f.autoSubmit.checked,
     platforms: [...f.querySelectorAll('[name=platforms]:checked')].map(cb => cb.value)
   };
   if (!payload.brief) { $('aiMsg').textContent = 'Brif yaz.'; return; }
   if (!payload.platforms.length) { $('aiMsg').textContent = 'En az bir platform seç.'; return; }
-  $('aiMsg').textContent = 'Yapay zekâ yazıyor… (10-40 saniye sürebilir)';
+  $('aiMsg').textContent = 'Yapay zekâ yazıyor, puanlıyor ve gerekirse kendini düzeltiyor… (1-3 dakika sürebilir, pencereyi kapatma)';
   const done = busy($('aiSubmit'), 'Üretiliyor…');
   try {
     const res = await api('generate', payload);
     hide('aiModal');
-    toast(`${res.created.length} taslak oluşturuldu.${res.translateError ? ' Çeviri yapılamadı: ' + (AI_ERRORS[res.translateError] || '') : ''}`);
-    $('fStatus').value = 'draft';
-    setView('list');
+    toast(`${res.created.length} içerik hazır${res.submitted ? ' ve onayına gönderildi' : ''}.`
+      + (res.failed ? ` ${res.failed} varyant üretilemedi.` : '')
+      + (res.translateError ? ' Çeviri yapılamadı: ' + (AI_ERRORS[res.translateError] || '') : ''));
+    $('fStatus').value = res.submitted ? '' : 'draft';
+    setView(res.submitted ? 'review' : 'list');
     await refresh(); refreshAiStatus();
   } catch (err) {
     $('aiMsg').textContent = errorText(err);
@@ -494,6 +552,7 @@ function openEditor(c, translateFrom) {
     f.caption.value = src.caption;
     f.hashtags.value = src.hashtags.map(h => '#' + h).join(' ');
     f.mediaUrls.value = src.mediaUrls.join('\n');
+    f.scenes.value = scenesToText(src.scenes);
     f.notes.value = c ? src.notes : '';
     f.querySelectorAll('[name=platforms]').forEach(cb => { cb.checked = src.platforms.includes(cb.value); });
   } else {
@@ -519,7 +578,8 @@ $('editForm').addEventListener('submit', async e => {
     translationOf: f.translationOf.value || null,
     platforms: [...f.querySelectorAll('[name=platforms]:checked')].map(cb => cb.value),
     caption: f.caption.value, hashtags: f.hashtags.value,
-    mediaUrls: f.mediaUrls.value.split('\n').map(s => s.trim()).filter(Boolean), notes: f.notes.value
+    mediaUrls: f.mediaUrls.value.split('\n').map(s => s.trim()).filter(Boolean), notes: f.notes.value,
+    scenes: textToScenes(f.scenes.value)
   };
   if (!fields.title.trim()) { $('editMsg').textContent = 'Başlık gerekli.'; return; }
   if (!fields.platforms.length) { $('editMsg').textContent = 'En az bir platform seç.'; return; }
