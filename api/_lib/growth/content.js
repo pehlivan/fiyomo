@@ -137,8 +137,15 @@ function serialize(id, d) {
   if (d.rejection) out.rejection = { ...d.rejection, at: millis(d.rejection.at) };
   if (d.quality) out.quality = { ...d.quality, at: millis(d.quality.at) };
   if (d.aiMeta) out.aiMeta = { ...d.aiMeta, at: millis(d.aiMeta.at) };
+  if (d.assets) out.assets = d.assets.map(a => ({ ...a, at: millis(a.at) }));
+  if (d.publication) out.publication = Object.fromEntries(Object.entries(d.publication).map(([k, v]) => [k, { ...v, at: millis(v.at) }]));
+  if (d.publishing) out.publishing = { ...d.publishing, at: millis(d.publishing.at) };
+  if (d.lastPublishError) out.lastPublishError = { ...d.lastPublishError, at: millis(d.lastPublishError.at) };
   return out;
 }
+
+// Yayın sırasında takılı kalmış (fonksiyon çökmüş) bir içerik bu süreden sonra yeniden denenebilir.
+export const PUBLISH_STALE_MS = 15 * 60000;
 
 export function createGrowthStore({ db, FieldValue, Timestamp, admins = new Set(), now = () => Date.now() }) {
   const contentCol = db.collection(COL.content);
@@ -262,6 +269,74 @@ export function createGrowthStore({ db, FieldValue, Timestamp, admins = new Set(
     return get(id);
   }
 
+  // Ham AI görselleri (Faz 3): yayınlanmaz, yalnızca son medyanın hazırlanmasında kullanılır.
+  // Bu yüzden içerik özetine girmez; durumu, sürümü ve onayı değiştirmez.
+  async function setAssets(uid, id, assets) {
+    await db.runTransaction(async tx => {
+      const { ref, data } = await load(tx, id);
+      if (!EDITABLE.has(data.status)) throw new GrowthError('state', 409);
+      tx.update(ref, { assets, updatedAt: FieldValue.serverTimestamp() });
+      audit(tx, { action: 'assets', contentId: id, uid, from: data.status, to: data.status, version: data.version, extra: { count: assets.length } });
+    });
+    return get(id);
+  }
+
+  // Yayın kilidi: onay kapısından geçen içerik 'publishing' durumuna alınır. Aynı anda iki yayın
+  // başlatılamaz. Takılı kalmış (PUBLISH_STALE_MS) bir yayın, önceki durumu üzerinden yeniden denenebilir.
+  async function beginPublish(uid, id, platform) {
+    let snapshot;
+    await db.runTransaction(async tx => {
+      const { ref, data } = await load(tx, id);
+      let base = data;
+      if (data.status === 'publishing') {
+        const started = millis(data.publishing?.at) || 0;
+        if (now() - started < PUBLISH_STALE_MS) throw new GrowthError('busy', 409);
+        base = { ...data, status: data.publishing?.from || 'approved' };
+      }
+      const gate = assertPublishable(base, admins);
+      if (!gate.ok) throw new GrowthError('not_publishable', 409, gate.reason);
+      if (!(data.platforms || []).includes(platform)) throw new GrowthError('invalid', 400, 'platforms');
+      if (data.publication?.[platform]?.mediaId) throw new GrowthError('already_published', 409);
+      tx.update(ref, { status: 'publishing', publishing: { uid, platform, from: base.status, at: Timestamp.fromMillis(now()) }, updatedAt: FieldValue.serverTimestamp() });
+      audit(tx, { action: 'publish_start', contentId: id, uid, from: base.status, to: 'publishing', version: data.version, extra: { platform } });
+      snapshot = { id, ...data, status: base.status };
+    });
+    return snapshot;
+  }
+
+  // Yayın sonucu. Başarılıysa 'published'; değilse içerik önceki durumuna (onaylı/takvimde) döner ve hata kaydedilir.
+  async function finishPublish(uid, id, platform, result) {
+    await db.runTransaction(async tx => {
+      const { ref, data } = await load(tx, id);
+      if (data.status !== 'publishing') throw new GrowthError('state', 409);
+      const from = data.publishing?.from || 'approved';
+      if (result.ok) {
+        tx.update(ref, {
+          status: 'published', publishing: null, lastPublishError: null, scheduledAt: data.scheduledAt || null,
+          [`publication.${platform}`]: { mediaId: result.mediaId, permalink: result.permalink || null, type: result.type, aiLabel: !!result.aiLabel, by: uid, at: Timestamp.fromMillis(now()) },
+          updatedAt: FieldValue.serverTimestamp()
+        });
+        audit(tx, { action: 'publish', contentId: id, uid, from: 'publishing', to: 'published', version: data.version, extra: { platform, mediaId: result.mediaId } });
+      } else {
+        tx.update(ref, {
+          status: from, publishing: null,
+          lastPublishError: { platform, code: result.code || 'error', message: String(result.message || '').slice(0, 300), at: Timestamp.fromMillis(now()) },
+          updatedAt: FieldValue.serverTimestamp()
+        });
+        audit(tx, { action: 'publish_failed', contentId: id, uid, from: 'publishing', to: from, version: data.version, extra: { platform, code: result.code || 'error' } });
+      }
+    });
+    return get(id);
+  }
+
+  // Zamanı gelmiş, takvimdeki içerikler (yayın zamanlayıcısı için).
+  async function dueScheduled(limit = 10) {
+    // Tek alanlı sorgu: bileşik dizin gerektirmez (Firestore kurallarına/dizinlerine dokunmuyoruz).
+    const snap = await contentCol.where('status', '==', 'scheduled').get();
+    return snap.docs.filter(d => (millis(d.get('scheduledAt')) || Infinity) <= now())
+      .sort((a, b) => millis(a.get('scheduledAt')) - millis(b.get('scheduledAt'))).slice(0, limit).map(d => d.id);
+  }
+
   async function raw(id) {
     if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new GrowthError('not_found', 404);
     const snap = await contentCol.doc(id).get();
@@ -296,7 +371,7 @@ export function createGrowthStore({ db, FieldValue, Timestamp, admins = new Set(
     return { items, counts };
   }
 
-  return { create, update, transition, get, list, setQuality, raw };
+  return { create, update, transition, get, list, setQuality, raw, setAssets, beginPublish, finishPublish, dueScheduled };
 }
 
 export function meta() {

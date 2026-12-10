@@ -4,6 +4,7 @@
 // Bu sayfa Firestore'a doğrudan erişmez ve hiçbir API anahtarı içermez.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+import { VIDEO_KINDS, renderStills, renderReel, reelSupport, blobToBase64 } from './studio.js';
 
 const auth = getAuth(initializeApp({
   apiKey: 'AIzaSyDD3nq8hyaXKa5bHjm34oTfsAHjZjF-gaM',
@@ -24,7 +25,7 @@ const L = {
   platform: { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', meta_ads: 'Meta Reklam' },
   kind: { post: 'Gönderi', carousel: 'Kaydırmalı', reel: 'Reels', story: 'Hikâye', short: 'Shorts', video: 'Video', ad: 'Reklam' },
   goal: { awareness: 'Bilinirlik', signup: 'Kayıt', engagement: 'Etkileşim', retention: 'Elde tutma' },
-  action: { create: 'Oluşturuldu', update: 'Düzenlendi', submit: 'Onaya gönderildi', approve: 'Onaylandı', reject: 'Reddedildi', schedule: 'Takvime alındı', unschedule: 'Takvimden çıkarıldı', cancel: 'İptal edildi', score: 'Kalite puanı alındı', improve: 'AI önerileri uygulandı' },
+  action: { create: 'Oluşturuldu', update: 'Düzenlendi', submit: 'Onaya gönderildi', approve: 'Onaylandı', reject: 'Reddedildi', schedule: 'Takvime alındı', unschedule: 'Takvimden çıkarıldı', cancel: 'İptal edildi', score: 'Kalite puanı alındı', improve: 'AI önerileri uygulandı', assets: 'AI görselleri üretildi', publish_start: 'Yayın başladı', publish: 'Instagram\'da yayınlandı', publish_failed: 'Yayın başarısız' },
   field: { title: 'Başlık', kind: 'Tür', language: 'Dil', goal: 'Amaç', platforms: 'Platformlar', caption: 'Metin', hashtags: "Hashtag'ler", mediaUrls: 'Medya bağlantıları', notes: 'İç not', note: 'Not', scheduledAt: 'Tarih', translationOf: 'Çeviri', brief: 'Brif' },
   quality: [['originality', 'Özgünlük'], ['brandFit', 'Marka uyumu'], ['engagement', 'Etkileşim potansiyeli'], ['goalFit', 'Amaca uygunluk']]
 };
@@ -37,7 +38,28 @@ const AI_ERRORS = {
   ai_unavailable: 'AI servisine şu an ulaşılamıyor. Biraz sonra tekrar dene.',
   ai_refused: 'AI bu brifi işlemedi. Brifi farklı ifade etmeyi dene.',
   ai_truncated: 'AI yanıtı yarım kaldı. Daha kısa bir brifle tekrar dene.',
-  ai_error: 'AI beklenmedik bir yanıt verdi. Tekrar dene.'
+  ai_error: 'AI beklenmedik bir yanıt verdi. Tekrar dene.',
+  image_not_configured: 'Görsel anahtarı tanımlı değil (Vercel\'de GEMINI_API_KEY).',
+  image_key: 'Görsel anahtarı geçersiz. Vercel\'deki GEMINI_API_KEY ayarını kontrol et.',
+  image_credit: 'Google AI kredisi bitti. AI Studio\'dan kredi yükleyince tekrar çalışır.',
+  image_limit: 'Görsel servisi şu an yoğun. Bir dakika sonra tekrar dene.',
+  image_daily_limit: 'Bugünkü görsel sınırı doldu. Yarın tekrar kullanılabilir.',
+  image_unavailable: 'Görsel servisine ulaşılamıyor. Biraz sonra tekrar dene.',
+  image_refused: 'Görsel üretilemedi (güvenlik filtresi). Sahne tarifini değiştirip tekrar dene.',
+  image_error: 'Görsel servisi beklenmedik bir yanıt verdi. Tekrar dene.',
+  storage_not_configured: 'Medya deposu (Vercel Blob) yapılandırılmamış.',
+  ig_not_configured: 'Instagram anahtarı tanımlı değil (Vercel\'de INSTAGRAM_ACCESS_TOKEN).',
+  ig_token: 'Instagram anahtarı geçersiz veya iptal edilmiş. Meta panelinden yeni anahtar üret.',
+  ig_permission: 'Instagram bu işlem için izin vermedi (App Review gerekebilir).',
+  ig_limit: 'Instagram yayın sınırına ulaşıldı. Daha sonra tekrar dene.',
+  ig_unavailable: 'Instagram\'a şu an ulaşılamıyor. Biraz sonra tekrar dene.',
+  ig_media: 'Instagram medyayı işleyemedi (biçim uygun değil olabilir).',
+  ig_timeout: 'Instagram medyayı zamanında işlemedi. Biraz sonra tekrar dene.',
+  ig_error: 'Instagram beklenmedik bir yanıt verdi.',
+  not_publishable: 'Bu içerik yayınlanamaz: geçerli bir onayı yok ya da onaydan sonra değişmiş.',
+  already_published: 'Bu içerik Instagram\'da zaten yayınlandı.',
+  busy: 'Bu içerik şu an yayınlanıyor.',
+  no_media: 'Yayınlamak için önce son medyayı hazırla.'
 };
 
 let meta = null;
@@ -269,12 +291,15 @@ function renderDetail() {
   const preview = el('div', 'post-preview');
   preview.append(el('p', 'post-cap', c.caption || '(metin yok)'));
   if (c.hashtags.length) preview.append(el('p', 'post-tags', c.hashtags.map(h => '#' + h).join(' ')));
-  if (c.mediaUrls.length) {
-    const ul = el('ul', 'media');
-    c.mediaUrls.forEach(u => { const li = el('li'); const a = el('a', null, u); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; li.append(a); ul.append(li); });
-    preview.append(ul);
-  }
+  if (c.mediaUrls.length) preview.append(mediaPreview(c.mediaUrls));
   const parts = [close, el('div', 'eyebrow', 'İÇERİK'), el('h2', null, c.title), head];
+  if (c.publication?.instagram) {
+    const p = c.publication.instagram;
+    const line = el('p', 'warn-line ok', `Instagram'da yayınlandı · ${fmtDate(p.at)}${p.aiLabel ? ' · AI etiketi eklendi' : ''} `);
+    if (p.permalink) { const a = el('a', null, 'Gönderiyi aç ↗'); a.href = p.permalink; a.target = '_blank'; a.rel = 'noopener noreferrer'; line.append(a); }
+    parts.push(line);
+  }
+  if (c.lastPublishError && c.status !== 'published') parts.push(el('p', 'warn-line bad', `Son yayın denemesi başarısız (${fmtDate(c.lastPublishError.at)}): ${AI_ERRORS[c.lastPublishError.code] || c.lastPublishError.code}${c.lastPublishError.message ? ' · ' + c.lastPublishError.message : ''}`));
   if (c.status === 'rejected' && c.rejection) parts.push(el('p', 'warn-line bad', `Reddedildi: ${c.rejection.note}`));
   if (c.approval && (c.status === 'approved' || c.status === 'scheduled')) parts.push(el('p', 'warn-line ok', `Onaylandı · ${fmtDate(c.approval.at)}${c.approval.note ? ' · ' + c.approval.note : ''}`));
   parts.push(facts, preview);
@@ -289,10 +314,14 @@ function renderDetail() {
     box.append(ul);
     parts.push(box);
   }
+  parts.push(studioBox(c));
   parts.push(qualityBox(c));
 
   const acts = el('div', 'actions');
   const s = c.status;
+  if ((s === 'approved' || s === 'scheduled') && c.platforms.includes('instagram') && !c.publication?.instagram) {
+    acts.append(actionBtn('📤 Instagram\'da yayınla', 'ok', ev => publishNow(c, ev.currentTarget)));
+  }
   if (['draft', 'in_review', 'approved', 'scheduled', 'rejected', 'failed'].includes(s)) acts.append(actionBtn('Düzenle', 'light', () => openEditor(c)));
   if (s === 'draft' || s === 'rejected') acts.append(actionBtn('Onaya gönder', '', () => doTransition('submit')));
   if (s === 'in_review') { acts.append(actionBtn('Onayla', 'ok', openApprove), actionBtn('Reddet', 'bad', () => { $('rejectNote').value = ''; $('rejectMsg').textContent = ''; show('rejectModal'); })); }
@@ -320,6 +349,104 @@ function renderDetail() {
   hist.append(h1, h2, h3);
   parts.push(hist);
   box.replaceChildren(...parts);
+}
+
+// ───── Faz 3: görseller, son medya ve yayın ─────
+const MEDIA_EDITABLE = ['draft', 'in_review', 'rejected', 'approved', 'scheduled', 'failed'];
+const isVideo = u => /\.mp4(\?|$)/i.test(u);
+function mediaPreview(urls) {
+  const box = el('div', 'media-final');
+  urls.forEach(u => {
+    if (isVideo(u)) { const v = el('video'); v.src = u; v.controls = true; v.playsInline = true; v.preload = 'metadata'; box.append(v); }
+    else { const i = el('img'); i.src = u; i.alt = ''; i.loading = 'lazy'; box.append(i); }
+  });
+  return box;
+}
+function studioBox(c) {
+  const box = el('section', 'studio');
+  const scenes = c.scenes?.length ? c.scenes : [{ seconds: 5, text: c.title }];
+  const assets = c.assets || [];
+  const editable = MEDIA_EDITABLE.includes(c.status);
+  const video = VIDEO_KINDS.has(c.kind);
+  box.append(el('h3', null, `Görseller ve medya · ${video ? 'dikey video (9:16)' : c.kind === 'carousel' ? 'kaydırmalı kareler (4:5)' : 'tek kare (4:5)'}`));
+  box.append(el('p', 'muted small', 'Görseller yapay zekâyla üretilir: hayali kişiler, yazısız ve logosuz. Ekran yazıları ve FIYOMO imzası son medyada eklenir. Instagram\'da "AI info" etiketiyle yayınlanır.'));
+
+  const grid = el('div', 'asset-grid' + (video ? ' tall' : ''));
+  scenes.forEach((s, i) => {
+    const a = assets.find(x => x.scene === i);
+    const cell = el('figure', 'asset');
+    if (a) { const img = el('img'); img.src = a.url; img.alt = s.text || ''; img.loading = 'lazy'; cell.append(img); }
+    else cell.append(el('div', 'asset-empty', 'Görsel yok'));
+    const cap = el('figcaption', null, `${i + 1}. ${s.text || ''}`);
+    if (editable && a) { const r = actionBtn('↻', 'light tiny', ev => genImages(c, ev.currentTarget, i)); r.title = 'Bu sahneyi yeniden üret'; cap.append(r); }
+    cell.append(cap);
+    grid.append(cell);
+  });
+  box.append(grid);
+
+  const btns = el('div', 'studio-btns');
+  if (editable) {
+    btns.append(actionBtn(assets.length ? '🎨 Tüm görselleri yeniden üret' : `🎨 Görselleri üret (${scenes.length})`, assets.length ? 'light small' : 'ai small', ev => genImages(c, ev.currentTarget)));
+    if (assets.length >= Math.min(scenes.length, c.kind === 'carousel' || video ? scenes.length : 1)) {
+      btns.append(actionBtn(c.mediaUrls.length ? '🎬 Son medyayı yeniden hazırla' : '🎬 Son medyayı hazırla', 'ai small', ev => buildMedia(c, ev.currentTarget)));
+    }
+  }
+  box.append(btns);
+  if (editable && c.mediaUrls.length && ['approved', 'scheduled'].includes(c.status)) box.append(el('p', 'muted small', 'Not: Son medyayı yeniden hazırlarsan onay düşer ve içerik yeniden onayına gelir.'));
+  const prog = el('p', 'studio-msg muted small'); prog.id = 'studioMsg';
+  box.append(prog);
+  return box;
+}
+async function genImages(c, btn, scene) {
+  const done = busy(btn, 'Görseller üretiliyor…');
+  $('studioMsg').textContent = 'Yapay zekâ görselleri çiziyor… (20-60 saniye)';
+  try {
+    const res = await api('media_generate', scene == null ? { id: c.id } : { id: c.id, scene });
+    current = res;
+    toast(`Görseller hazır.${res.failed ? ` ${res.failed} sahne üretilemedi: ${AI_ERRORS[res.imageError] || ''}` : ''} Bugün: ${res.usage.images} / ${res.usage.limit}.`);
+    renderDetail(); refresh();
+  } catch (e) { done(); $('studioMsg').textContent = ''; toast(errorText(e)); }
+}
+async function buildMedia(c, btn) {
+  const video = VIDEO_KINDS.has(c.kind);
+  if (video && !reelSupport()) { toast('Bu tarayıcı MP4 video kaydı yapamıyor. Bilgisayarda güncel Chrome ile dene.'); return; }
+  const done = busy(btn, 'Hazırlanıyor…');
+  const msg = $('studioMsg');
+  try {
+    let files;
+    if (video) {
+      msg.textContent = 'Video kaydediliyor, sekmeyi açık tut…';
+      let blob = await renderReel(c, c.assets, { onProgress: p => { msg.textContent = `Video kaydediliyor, sekmeyi açık tut… %${Math.round(p * 100)}`; } });
+      if (blob.size > 2.9 * 1024 * 1024) blob = await renderReel(c, c.assets, { bitrate: 700000, onProgress: p => { msg.textContent = `Video küçültülüyor… %${Math.round(p * 100)}`; } });
+      files = [blob];
+    } else {
+      msg.textContent = 'Kareler hazırlanıyor…';
+      files = await renderStills(c, c.assets);
+    }
+    const urls = [];
+    for (let i = 0; i < files.length; i++) {
+      msg.textContent = `Yükleniyor ${i + 1} / ${files.length}…`;
+      urls.push((await api('media_put', { id: c.id, file: await blobToBase64(files[i]) })).url);
+    }
+    current = await api('media_attach', { id: c.id, version: c.version, urls });
+    toast(current.content.status === 'in_review' ? 'Son medya hazır ve yeniden onayına gönderildi.' : 'Son medya hazır. Onaya gönderebilirsin.');
+    renderDetail(); refresh();
+  } catch (e) {
+    done(); msg.textContent = '';
+    toast(e.message === 'image_load' || e.message === 'encode' ? 'Görseller tarayıcıda işlenemedi. Sayfayı yenileyip tekrar dene.' : errorText(e));
+    if (e.code === 'conflict') openDetail(c.id);
+  }
+}
+async function publishNow(c, btn) {
+  const what = c.mediaUrls.some(isVideo) ? 'Reel' : c.mediaUrls.length > 1 ? `${c.mediaUrls.length} karelik kaydırmalı gönderi` : 'tek görselli gönderi';
+  if (!confirm(`"${c.title}" şimdi @fiyomoapp Instagram hesabında ${what} olarak yayınlanacak (AI etiketiyle).\nYayınlanan gönderi Instagram'dan elle silinebilir. Devam edilsin mi?`)) return;
+  const done = busy(btn, 'Yayınlanıyor… (1-3 dk)');
+  try {
+    const res = await api('publish', { id: c.id });
+    current = res;
+    toast(res.publishError ? `Yayınlanamadı: ${AI_ERRORS[res.publishError] || res.publishError}` : 'Instagram\'da yayınlandı! 🎉');
+    renderDetail(); refresh();
+  } catch (e) { done(); toast(errorText(e)); if (e.code === 'not_publishable') openDetail(c.id); }
 }
 
 // ───── Senaryo, kalite puanı ve yapay zekâ ─────

@@ -6,6 +6,9 @@
   "functions": {
     "api/growth.js": { "maxDuration": 300 }
   },
+  "crons": [
+    { "path": "/api/growth?task=scheduled", "schedule": "0 16 * * *" }
+  ],
   "headers": [
     {
       "source": "/growth/(.*)",
